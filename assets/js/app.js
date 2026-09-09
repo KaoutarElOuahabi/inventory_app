@@ -1,0 +1,149 @@
+// ============================================================
+// SUPRAJIT INVENTORY APP — Core JS utilities
+// ============================================================
+
+const API = {
+  async get(url) {
+    const r = await fetch(url, { credentials: 'same-origin' });
+    return r.json();
+  },
+  async post(url, data) {
+    const r = await fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return r.json();
+  }
+};
+
+// ── PN Autocomplete (shared) ──────────────────────────────────────────────────
+function initPNSearch({ searchEl, dropdownEl, selectedEl, numEl, descEl, clearEl,
+                        idHiddenEl, numHiddenEl, unitDisplayEl, unitHiddenEl,
+                        onSelect }) {
+  let debounce;
+
+  searchEl.addEventListener('input', () => {
+    clearTimeout(debounce);
+    const q = searchEl.value.trim();
+    if (q.length < 2) { dropdownEl.classList.add('hidden'); return; }
+    debounce = setTimeout(async () => {
+      const res = await API.get(`/api/pn.php?q=${encodeURIComponent(q)}`);
+      if (!res.ok || !res.data.length) { dropdownEl.classList.add('hidden'); return; }
+      dropdownEl.innerHTML = res.data.map(p =>
+        `<div class="pn-option" data-id="${p.id}"
+              data-pn="${p.part_number}" data-desc="${p.description||''}"
+              data-unit="${p.unit}" data-decimal="${p.allow_decimal}">
+          <span class="pn-option-num">${p.part_number}</span>
+          <span class="pn-option-desc">${p.description||''}</span>
+          <span class="pn-option-unit">${p.unit}</span>
+        </div>`
+      ).join('');
+      dropdownEl.classList.remove('hidden');
+    }, 200);
+  });
+
+  dropdownEl.addEventListener('click', e => {
+    const opt = e.target.closest('.pn-option');
+    if (!opt) return;
+    selectPN(opt.dataset);
+  });
+
+  function selectPN(d) {
+    idHiddenEl.value  = d.id;
+    numHiddenEl.value = d.pn;
+    numEl.textContent = d.pn;
+    descEl.textContent = d.desc || '';
+    if (unitDisplayEl) unitDisplayEl.textContent = d.unit || '—';
+    if (unitHiddenEl)  unitHiddenEl.value = d.unit || '';
+    searchEl.value = '';
+    dropdownEl.classList.add('hidden');
+    selectedEl.classList.remove('hidden');
+    if (onSelect) onSelect(d);
+  }
+
+  if (clearEl) {
+    clearEl.addEventListener('click', () => {
+      idHiddenEl.value = '';
+      numHiddenEl.value = '';
+      if (unitDisplayEl) unitDisplayEl.textContent = '—';
+      if (unitHiddenEl)  unitHiddenEl.value = '';
+      selectedEl.classList.add('hidden');
+      searchEl.value = '';
+      searchEl.focus();
+    });
+  }
+
+  // Close dropdown on outside click
+  document.addEventListener('click', e => {
+    if (!searchEl.contains(e.target) && !dropdownEl.contains(e.target))
+      dropdownEl.classList.add('hidden');
+  });
+}
+
+// ── Camera barcode scan ───────────────────────────────────────────────────────
+function initCamera({ btnEl, modalEl, videoEl, canvasEl, statusEl, closeEl, onScan }) {
+  let stream, scanning = false;
+
+  btnEl.addEventListener('click', async () => {
+    modalEl.classList.remove('hidden');
+    statusEl.textContent = 'Starting camera…';
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      videoEl.srcObject = stream;
+      await videoEl.play();
+      statusEl.textContent = 'Point camera at barcode…';
+      scanning = true;
+      tick();
+    } catch(e) {
+      statusEl.textContent = 'Camera error: ' + e.message;
+    }
+  });
+
+  function tick() {
+    if (!scanning) return;
+    if (videoEl.readyState !== videoEl.HAVE_ENOUGH_DATA) {
+      requestAnimationFrame(tick); return;
+    }
+    const ctx = canvasEl.getContext('2d');
+    canvasEl.width  = videoEl.videoWidth;
+    canvasEl.height = videoEl.videoHeight;
+    ctx.drawImage(videoEl, 0, 0);
+    // Use BarcodeDetector if available
+    if ('BarcodeDetector' in window) {
+      const bd = new BarcodeDetector({ formats: ['code_128','code_39','qr_code'] });
+      bd.detect(canvasEl).then(codes => {
+        if (codes.length > 0) {
+          const val = codes[0].rawValue;
+          stopCamera();
+          onScan(val.trim().toUpperCase());
+        } else {
+          requestAnimationFrame(tick);
+        }
+      });
+    } else {
+      statusEl.textContent = 'BarcodeDetector not supported. Please type manually.';
+    }
+  }
+
+  function stopCamera() {
+    scanning = false;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    modalEl.classList.add('hidden');
+  }
+
+  closeEl.addEventListener('click', stopCamera);
+}
+
+// ── Flash success then reset ──────────────────────────────────────────────────
+function showSuccess(flashEl, msgEl, message, onDone, delay=2000) {
+  msgEl.textContent = message;
+  flashEl.classList.remove('hidden');
+  setTimeout(() => {
+    flashEl.classList.add('hidden');
+    if (onDone) onDone();
+  }, delay);
+}

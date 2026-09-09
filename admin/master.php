@@ -1,0 +1,164 @@
+<?php
+require_once __DIR__.'/../config.php';
+start_session();
+$user = require_admin();
+
+$msg = $err = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $act = $_POST['act'] ?? '';
+
+    if ($act === 'add') {
+        $pn   = strtoupper(trim($_POST['part_number'] ?? ''));
+        $desc = trim($_POST['description'] ?? '');
+        $unit = strtoupper(trim($_POST['unit'] ?? 'PCS'));
+        $dec  = isset($_POST['allow_decimal']) ? 1 : 0;
+        if ($pn && $unit) {
+            try {
+                db()->prepare("INSERT INTO part_master (part_number,description,unit,allow_decimal) VALUES (?,?,?,?)")
+                    ->execute([$pn,$desc,$unit,$dec]);
+                $msg = "Part number $pn added.";
+            } catch (\PDOException $e) { $err = 'Part number already exists.'; }
+        } else { $err = 'PN and Unit are required.'; }
+    }
+
+    if ($act === 'toggle') {
+        $id = (int)$_POST['pm_id'];
+        $st = db()->prepare("SELECT active FROM part_master WHERE id=?");
+        $st->execute([$id]); $pm = $st->fetch();
+        if ($pm) {
+            $new = $pm['active'] ? 0 : 1;
+            db()->prepare("UPDATE part_master SET active=? WHERE id=?")->execute([$new,$id]);
+            $msg = 'Status updated.';
+        }
+    }
+
+    // CSV Import
+    if ($act === 'import' && isset($_FILES['csv'])) {
+        $file = $_FILES['csv']['tmp_name'];
+        $f    = fopen($file,'r');
+        $hdr  = fgetcsv($f);
+        $cnt  = 0; $skip = 0;
+        while (($row = fgetcsv($f)) !== false) {
+            if (count($row) < 2) continue;
+            [$pn,$desc,$unit] = array_pad($row,3,'');
+            $pn   = strtoupper(trim($pn));
+            $unit = strtoupper(trim($unit)) ?: 'PCS';
+            if (!$pn) continue;
+            try {
+                db()->prepare("INSERT INTO part_master (part_number,description,unit) VALUES (?,?,?)
+                               ON DUPLICATE KEY UPDATE description=?,unit=?")
+                    ->execute([$pn,trim($desc),$unit,trim($desc),$unit]);
+                $cnt++;
+            } catch(\Exception $e) { $skip++; }
+        }
+        fclose($f);
+        $msg = "$cnt parts imported, $skip skipped.";
+    }
+}
+
+$q    = $_GET['q'] ?? '';
+$page = max(1,(int)($_GET['p'] ?? 1));
+$pp   = 50; $off = ($page-1)*$pp;
+$like = "%$q%";
+$total = db()->prepare("SELECT COUNT(*) FROM part_master WHERE part_number LIKE ? OR description LIKE ?");
+$total->execute([$like,$like]);
+$total = $total->fetchColumn();
+$pages = max(1,ceil($total/$pp));
+$parts = db()->prepare("SELECT * FROM part_master WHERE part_number LIKE ? OR description LIKE ?
+                         ORDER BY part_number LIMIT $pp OFFSET $off");
+$parts->execute([$like,$like]);
+$parts = $parts->fetchAll();
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Master Data — <?= APP_NAME ?></title>
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+<?php include __DIR__.'/../assets/inc/header.php'; ?>
+<main class="admin-main">
+  <div class="page-title">Part Number Master Data</div>
+  <?php if ($msg): ?><div class="alert alert-success"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
+  <?php if ($err): ?><div class="alert alert-error"><?= htmlspecialchars($err) ?></div><?php endif; ?>
+
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+    <!-- Add PN -->
+    <details class="collapsible" style="flex:1;min-width:260px">
+      <summary class="collapsible-title">➕ Add Part Number</summary>
+      <form method="POST" class="inline-form">
+        <input type="hidden" name="act" value="add">
+        <div class="inline-form-fields" style="flex-direction:column;align-items:stretch">
+          <input type="text" name="part_number" placeholder="Part Number *" class="form-input" required>
+          <input type="text" name="description" placeholder="Description" class="form-input">
+          <input type="text" name="unit" placeholder="Unit (PCS, KG, M…)" class="form-input" value="PCS" required>
+          <label class="perm-check"><input type="checkbox" name="allow_decimal"> Allow decimals</label>
+          <button type="submit" class="btn btn-primary">Add</button>
+        </div>
+      </form>
+    </details>
+
+    <!-- Import CSV -->
+    <details class="collapsible" style="flex:1;min-width:260px">
+      <summary class="collapsible-title">📁 Import from CSV</summary>
+      <form method="POST" enctype="multipart/form-data" class="inline-form">
+        <input type="hidden" name="act" value="import">
+        <p style="font-size:12px;color:#6B7280;margin-bottom:8px">
+          Format: Part Number, Description, Unit (one per row, with header)
+        </p>
+        <input type="file" name="csv" accept=".csv" class="form-input" required>
+        <button type="submit" class="btn btn-primary mt">Import</button>
+      </form>
+    </details>
+  </div>
+
+  <!-- Search & table -->
+  <form method="GET" class="filter-bar">
+    <input type="text" name="q" placeholder="Search PN or description…"
+           value="<?= htmlspecialchars($q) ?>" class="filter-input">
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    <a href="?q=" class="btn btn-outline btn-sm">Clear</a>
+    <span style="font-size:13px;color:#6B7280;margin-left:auto"><?= number_format($total) ?> parts</span>
+  </form>
+
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th>Part Number</th><th>Description</th><th>Unit</th><th>Decimals</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    <?php foreach ($parts as $p): ?>
+    <tr class="<?= !$p['active']?'row-inactive':'' ?>">
+      <td><b style="font-family:monospace"><?= htmlspecialchars($p['part_number']) ?></b></td>
+      <td><?= htmlspecialchars($p['description'] ?? '') ?></td>
+      <td><span class="unit-display" style="font-size:13px;padding:3px 10px"><?= htmlspecialchars($p['unit']) ?></span></td>
+      <td><?= $p['allow_decimal'] ? 'Yes' : 'No' ?></td>
+      <td><?= $p['active'] ? '<span class="badge badge--green">Active</span>' : '<span class="badge">Inactive</span>' ?></td>
+      <td>
+        <form method="POST" style="display:inline">
+          <input type="hidden" name="act" value="toggle">
+          <input type="hidden" name="pm_id" value="<?= $p['id'] ?>">
+          <button class="btn btn-outline btn-xs"><?= $p['active'] ? 'Disable' : 'Enable' ?></button>
+        </form>
+      </td>
+    </tr>
+    <?php endforeach; ?>
+    <?php if (!$parts): ?><tr><td colspan="6" class="td-empty">No parts found.</td></tr><?php endif; ?>
+    </tbody>
+  </table>
+  </div>
+
+  <?php if ($pages > 1): ?>
+  <div class="pagination">
+    <?php for($i=1;$i<=$pages;$i++): ?>
+    <a href="?<?= http_build_query(array_merge($_GET,['p'=>$i])) ?>"
+       class="page-btn <?= $i===$page?'page-btn--active':'' ?>"><?= $i ?></a>
+    <?php endfor; ?>
+  </div>
+  <?php endif; ?>
+</main>
+</body>
+</html>

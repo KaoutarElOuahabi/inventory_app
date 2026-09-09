@@ -1,0 +1,124 @@
+<?php
+require_once __DIR__.'/../config.php';
+start_session();
+$user = require_login();
+
+$method = $_SERVER['REQUEST_METHOD'];
+$action = $_GET['action'] ?? '';
+
+// ── GET /api/control.php?action=fetch&id=A001 ─────────────────────────────────
+if ($method === 'GET' && $action === 'fetch') {
+    $label_id = strtoupper(trim($_GET['id'] ?? ''));
+    if (!$label_id) json_err('Label ID required.');
+
+    $st = db()->prepare("
+        SELECT ir.*,
+               a.area_code, a.area_name,
+               ue.name  AS entered_by_name,
+               uc.name  AS controlled_by_name,
+               pm.description AS pn_desc
+        FROM inventory_records ir
+        JOIN areas a ON a.id = ir.area_id
+        JOIN users ue ON ue.id = ir.entered_by
+        LEFT JOIN users uc ON uc.id = ir.controlled_by
+        LEFT JOIN part_master pm ON pm.id = ir.part_master_id
+        WHERE ir.label_id = ?
+    ");
+    $st->execute([$label_id]);
+    $record = $st->fetch();
+    if (!$record) json_err("Label $label_id not found or not entered yet.", 404);
+
+    // Permission check
+    if ($user['role'] !== 'admin' && !user_can($user['id'], $record['area_id'], 'can_control'))
+        json_err("No control permission for {$record['area_name']}.", 403);
+
+    json_ok($record);
+}
+
+// ── POST /api/control.php?action=validate ─────────────────────────────────────
+if ($method === 'POST' && $action === 'validate') {
+    $d = body();
+    $label_id = strtoupper(trim($d['label_id'] ?? ''));
+    if (!$label_id) json_err('Label ID required.');
+
+    $st = db()->prepare("SELECT * FROM inventory_records WHERE label_id=?");
+    $st->execute([$label_id]);
+    $rec = $st->fetch();
+    if (!$rec) json_err('Record not found.', 404);
+    if ($rec['controlled']) json_err('Already controlled.', 409);
+
+    // Permission
+    if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_control'))
+        json_err('No permission.', 403);
+
+    // Validate without changes
+    db()->prepare("
+        UPDATE inventory_records
+        SET controlled=1, controlled_by=?, controlled_at=NOW(),
+            status='controlled', updated_at=NOW()
+        WHERE label_id=?
+    ")->execute([$user['id'], $label_id]);
+
+    audit($user['id'], 'CONTROL_VALIDATE', $rec['id'], $label_id);
+    json_ok(null, "Label $label_id successfully controlled.");
+}
+
+// ── POST /api/control.php?action=edit_validate ───────────────────────────────
+if ($method === 'POST' && $action === 'edit_validate') {
+    $d        = body();
+    $label_id = strtoupper(trim($d['label_id'] ?? ''));
+    $pn_id    = ($d['part_master_id'] ?? null) ? (int)$d['part_master_id'] : null;
+    $pn       = trim($d['part_number'] ?? '');
+    $qty      = $d['quantity'] ?? '';
+    $unit     = trim($d['unit'] ?? '');
+    $obs      = trim($d['observation'] ?? '');
+
+    if (!$label_id || !$pn || $qty === '' || !$unit)
+        json_err('Missing fields.');
+    if (!is_numeric($qty) || $qty < 0)
+        json_err('Invalid quantity.');
+
+    $st = db()->prepare("SELECT * FROM inventory_records WHERE label_id=?");
+    $st->execute([$label_id]);
+    $rec = $st->fetch();
+    if (!$rec) json_err('Record not found.', 404);
+    if ($rec['controlled']) json_err('Already controlled.', 409);
+
+    if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_control'))
+        json_err('No permission.', 403);
+
+    // Detect and log changes
+    $changes = [];
+    if ($rec['part_number'] !== $pn) {
+        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'part_number',$rec['part_number'],$pn);
+        $changes[] = 'PN';
+    }
+    if ((float)$rec['quantity'] !== (float)$qty) {
+        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'quantity',$rec['quantity'],$qty);
+        $changes[] = 'Quantity';
+    }
+    if (($rec['observation'] ?? '') !== $obs) {
+        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'observation',$rec['observation'],$obs);
+        $changes[] = 'Observation';
+    }
+
+    $corrected = count($changes) > 0 ? 1 : 0;
+    $status    = $corrected ? 'controlled_corrected' : 'controlled';
+
+    db()->prepare("
+        UPDATE inventory_records
+        SET part_master_id=?, part_number=?, quantity=?, unit=?, observation=?,
+            controlled=1, controlled_by=?, controlled_at=NOW(),
+            corrected_during_control=?, status=?, updated_at=NOW()
+        WHERE label_id=?
+    ")->execute([$pn_id,$pn,(float)$qty,$unit,$obs ?: null,
+                 $user['id'],$corrected,$status,$label_id]);
+
+    audit($user['id'], 'CONTROL_VALIDATE', $rec['id'], $label_id);
+    $msg = $corrected
+        ? "Label $label_id controlled with corrections (".implode(', ',$changes).")."
+        : "Label $label_id successfully controlled.";
+    json_ok(['corrected' => $corrected], $msg);
+}
+
+json_err('Invalid request.');

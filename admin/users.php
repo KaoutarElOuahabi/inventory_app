@@ -1,0 +1,175 @@
+<?php
+require_once __DIR__.'/../config.php';
+start_session();
+$user = require_admin();
+
+$msg = $err = '';
+
+// ── Handle POST ───────────────────────────────────────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $act = $_POST['act'] ?? '';
+
+    if ($act === 'create') {
+        $name  = trim($_POST['name'] ?? '');
+        $login = trim($_POST['login'] ?? '');
+        $pass  = $_POST['password'] ?? '';
+        $role  = in_array($_POST['role']??'',['admin','user']) ? $_POST['role'] : 'user';
+        if ($name && $login && $pass) {
+            try {
+                db()->prepare("INSERT INTO users (name,login,password,role) VALUES (?,?,?,?)")
+                    ->execute([$name,$login,password_hash($pass,PASSWORD_DEFAULT),$role]);
+                $uid = db()->lastInsertId();
+                audit($user['id'],'USER_CREATE',null,null,'user_id',null,(string)$uid);
+                $msg = "User '$name' created.";
+            } catch (\PDOException $e) {
+                $err = 'Login already exists.';
+            }
+        } else { $err = 'All fields required.'; }
+    }
+
+    if ($act === 'toggle') {
+        $tid = (int)($_POST['user_id'] ?? 0);
+        if ($tid && $tid !== $user['id']) {
+            $st = db()->prepare("SELECT active FROM users WHERE id=?");
+            $st->execute([$tid]); $u2 = $st->fetch();
+            $new = $u2 ? ($u2['active'] ? 0 : 1) : 1;
+            db()->prepare("UPDATE users SET active=? WHERE id=?")->execute([$new,$tid]);
+            audit($user['id'],'USER_TOGGLE',null,null,'active',(string)(!$new),(string)$new);
+            $msg = 'User status updated.';
+        }
+    }
+
+    if ($act === 'set_perm') {
+        $tid   = (int)$_POST['user_id'];
+        $areas = db()->query("SELECT id FROM areas WHERE active=1")->fetchAll(\PDO::FETCH_COLUMN);
+        foreach ($areas as $aid) {
+            $entry = isset($_POST["entry_$aid"]) ? 1 : 0;
+            $ctrl  = isset($_POST["ctrl_$aid"])  ? 1 : 0;
+            db()->prepare("
+                INSERT INTO user_area_permissions (user_id,area_id,can_data_entry,can_control)
+                VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE can_data_entry=?,can_control=?
+            ")->execute([$tid,$aid,$entry,$ctrl,$entry,$ctrl]);
+        }
+        audit($user['id'],'PERM_UPDATE',null,null,'user_id',null,(string)$tid);
+        $msg = 'Permissions updated.';
+    }
+}
+
+$users_list = db()->query("SELECT * FROM users ORDER BY role,name")->fetchAll();
+$areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name")->fetchAll();
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Users — <?= APP_NAME ?></title>
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+<?php include __DIR__.'/../assets/inc/header.php'; ?>
+<main class="admin-main">
+  <div class="page-title">User Management</div>
+
+  <?php if ($msg): ?><div class="alert alert-success"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
+  <?php if ($err): ?><div class="alert alert-error"><?= htmlspecialchars($err) ?></div><?php endif; ?>
+
+  <!-- Create user -->
+  <details class="collapsible">
+    <summary class="collapsible-title">➕ Create New User</summary>
+    <form method="POST" class="inline-form">
+      <input type="hidden" name="act" value="create">
+      <div class="inline-form-fields">
+        <input type="text"     name="name"     placeholder="Full Name"  class="form-input" required>
+        <input type="text"     name="login"    placeholder="Username"   class="form-input" required>
+        <input type="password" name="password" placeholder="Password"   class="form-input" required>
+        <select name="role" class="form-input">
+          <option value="user">User</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </details>
+
+  <!-- Users table -->
+  <div class="table-wrap mt">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Name</th><th>Username</th><th>Role</th>
+        <th>Status</th><th>Last Login</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+    <?php foreach ($users_list as $u): ?>
+    <tr class="<?= !$u['active']?'row-inactive':'' ?>">
+      <td><b><?= htmlspecialchars($u['name']) ?></b></td>
+      <td><?= htmlspecialchars($u['login']) ?></td>
+      <td><span class="badge <?= $u['role']==='admin'?'badge--blue':'badge--gray' ?>"><?= $u['role'] ?></span></td>
+      <td><?= $u['active'] ? '<span class="badge badge--green">Active</span>' : '<span class="badge">Inactive</span>' ?></td>
+      <td><?= $u['last_login'] ?? 'Never' ?></td>
+      <td class="td-actions">
+        <?php if ($u['id'] !== $user['id']): ?>
+        <form method="POST" style="display:inline">
+          <input type="hidden" name="act" value="toggle">
+          <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
+          <button class="btn btn-outline btn-xs" type="submit">
+            <?= $u['active'] ? 'Deactivate' : 'Activate' ?>
+          </button>
+        </form>
+        <?php endif; ?>
+        <button class="btn btn-outline btn-xs"
+                onclick="togglePerm(<?= $u['id'] ?>, '<?= htmlspecialchars($u['name']) ?>')">
+          Permissions
+        </button>
+      </td>
+    </tr>
+    <!-- Permissions panel (hidden) -->
+    <tr id="perm-row-<?= $u['id'] ?>" class="perm-row hidden">
+      <td colspan="6">
+        <form method="POST" class="perm-form">
+          <input type="hidden" name="act" value="set_perm">
+          <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
+          <div class="perm-title">Permissions for <?= htmlspecialchars($u['name']) ?></div>
+          <?php
+          $perm_st = db()->prepare("SELECT * FROM user_area_permissions WHERE user_id=?");
+          $perm_st->execute([$u['id']]);
+          $user_perms = [];
+          foreach ($perm_st->fetchAll() as $p) $user_perms[$p['area_id']] = $p;
+          ?>
+          <div class="perm-grid">
+            <?php foreach ($areas_list as $a): $p = $user_perms[$a['id']] ?? []; ?>
+            <div class="perm-area-block">
+              <div class="perm-area-name"><?= htmlspecialchars($a['area_name']) ?></div>
+              <label class="perm-check">
+                <input type="checkbox" name="entry_<?= $a['id'] ?>"
+                       <?= ($p['can_data_entry'] ?? 0) ? 'checked' : '' ?>>
+                Data Entry
+              </label>
+              <label class="perm-check">
+                <input type="checkbox" name="ctrl_<?= $a['id'] ?>"
+                       <?= ($p['can_control'] ?? 0) ? 'checked' : '' ?>>
+                Control
+              </label>
+            </div>
+            <?php endforeach; ?>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm mt">Save Permissions</button>
+        </form>
+      </td>
+    </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  </div>
+</main>
+<script src="/assets/js/app.js"></script>
+<script>
+function togglePerm(uid, name) {
+  const row = document.getElementById('perm-row-' + uid);
+  row.classList.toggle('hidden');
+}
+</script>
+</body>
+</html>
