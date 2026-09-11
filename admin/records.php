@@ -70,6 +70,7 @@ function status_badge(string $s): string {
 <?php include __DIR__.'/../assets/inc/header.php'; ?>
 <main class="admin-main">
   <div class="page-title">Inventory Records
+    <a href="/admin/labels.php" class="btn btn-outline btn-sm">Label Ranges</a>
     <a href="/admin/export.php" class="btn btn-outline btn-sm ml">Export</a>
   </div>
 

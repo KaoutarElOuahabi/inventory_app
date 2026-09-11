@@ -39,7 +39,7 @@ CREATE TABLE users (
 
 -- Default admin (password: Admin@1234)
 INSERT INTO users (name, login, password, role) VALUES
-('Administrator','admin', '$2y$12$6wiN8/x4Y4e7/3QyT9KxmOJMqsbRghVQm.EzMBL6czkIV9Gm3r6lC', 'admin');
+('Administrator','admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin');
 
 -- ------------------------------------------------------------
 -- USER AREA PERMISSIONS

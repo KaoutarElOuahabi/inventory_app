@@ -82,6 +82,11 @@ if ($user['role'] === 'admin') {
       <div class="home-card-title">EXPORT</div>
       <div class="home-card-sub">Download results & audit log</div>
     </a>
+    <a href="/admin/labels.php" class="home-card home-card--admin">
+      <div class="home-card-icon">🏷️</div>
+      <div class="home-card-title">LABEL RANGES</div>
+      <div class="home-card-sub">Define and manage label IDs</div>
+    </a>
     <a href="/admin/audit.php" class="home-card home-card--admin">
       <div class="home-card-icon">🔍</div>
       <div class="home-card-title">AUDIT LOG</div>

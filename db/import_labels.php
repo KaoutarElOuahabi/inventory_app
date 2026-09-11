@@ -7,7 +7,10 @@ require_once __DIR__.'/../config.php';
 
 $xlsx = __DIR__.'/List.xlsx';
 if (!file_exists($xlsx)) {
-    die("ERROR: Place List.xlsx in the db/ folder.\n");
+    $xlsx = dirname(__DIR__).'/List.xlsx';
+}
+if (!file_exists($xlsx)) {
+    die("ERROR: Place List.xlsx in the project root or db/ folder.\n");
 }
 
 require_once __DIR__.'/../vendor/autoload.php'; // PhpSpreadsheet via composer
