@@ -40,8 +40,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hdr  = fgetcsv($f);
         $cnt  = 0; $skip = 0;
         while (($row = fgetcsv($f)) !== false) {
-            if (count($row) < 2) continue;
-            [$pn,$desc,$unit] = array_pad($row,3,'');
+          // MM60 exports may wrap the complete row in one quoted field.
+          if (count($row) === 1 && preg_match('/^"([^,]+),""(.*)"",([^"\r\n]*)"$/', $row[0], $parts)) {
+            $row = [$parts[1], str_replace('""', '"', $parts[2]), $parts[3]];
+          }
+          if (count($row) < 2) continue;
+          [$pn,$desc,$unit] = array_pad($row,3,'');
             $pn   = strtoupper(trim($pn));
             $unit = strtoupper(trim($unit)) ?: 'PCS';
             if (!$pn) continue;
