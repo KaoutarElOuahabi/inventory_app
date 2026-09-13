@@ -72,11 +72,18 @@ $inventories = db()->query("SELECT i.*, u.name AS created_by_name,
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inventories - <?= APP_NAME ?></title>
 <link rel="stylesheet" href="/assets/css/app.css">
+<link rel="icon" type="image/png" href="/assets/img/suprajit-swirl.png">
 </head>
 <body>
 <?php include __DIR__.'/../assets/inc/header.php'; ?>
 <main class="admin-main">
-  <div class="page-title">Inventories <span class="page-period">Cycle counts and physical inventory history</span></div>
+  <div class="inventory-page-heading">
+    <div>
+      <div class="page-title">Inventories</div>
+      <p class="inventory-page-subtitle">Create count cycles, assign labels, and keep every result in history.</p>
+    </div>
+    <a href="/admin/labels.php" class="btn btn-outline">Manage Labels</a>
+  </div>
   <?php if ($msg): ?><div class="alert alert-success"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
   <?php if ($err): ?><div class="alert alert-error"><?= htmlspecialchars($err) ?></div><?php endif; ?>
 
@@ -84,21 +91,29 @@ $inventories = db()->query("SELECT i.*, u.name AS created_by_name,
     <summary class="collapsible-title">Create New Inventory</summary>
     <form method="POST" class="inline-form">
       <input type="hidden" name="act" value="create">
-      <div class="inline-form-fields">
-        <input type="text" name="name" placeholder="e.g. October 2026 Cycle Count" class="form-input" required>
-        <select name="inventory_type" class="form-input">
+      <div class="inventory-create-grid">
+        <label class="inventory-field inventory-field--name">Inventory name
+          <input type="text" name="name" placeholder="e.g. October 2026 Cycle Count" class="form-input" required>
+        </label>
+        <label class="inventory-field">Type
+          <select name="inventory_type" class="form-input">
           <option value="physical">Physical inventory</option>
           <option value="cycle_count">Cycle count</option>
-        </select>
-        <label class="date-field">Start <input type="date" name="starts_at" class="form-input"></label>
-        <label class="date-field">End <input type="date" name="ends_at" class="form-input"></label>
+          </select>
+        </label>
+        <label class="inventory-field">Start date
+          <input type="date" name="starts_at" class="form-input">
+        </label>
+        <label class="inventory-field">End date
+          <input type="date" name="ends_at" class="form-input">
+        </label>
         <button type="submit" class="btn btn-primary">Create Inventory</button>
       </div>
     </form>
   </details>
 
   <div class="table-wrap mt">
-  <table class="data-table">
+  <table class="data-table inventory-table">
     <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Dates</th><th>Labels</th><th>Records</th><th>Controlled</th><th>Actions</th></tr></thead>
     <tbody>
     <?php foreach ($inventories as $i): ?>
@@ -106,7 +121,7 @@ $inventories = db()->query("SELECT i.*, u.name AS created_by_name,
         <td><b><?= htmlspecialchars($i['name']) ?></b><br><small>Created by <?= htmlspecialchars($i['created_by_name']) ?></small></td>
         <td><?= $i['inventory_type'] === 'cycle_count' ? 'Cycle count' : 'Physical' ?></td>
         <td><span class="badge <?= $i['status']==='active'?'badge--green':($i['status']==='closed'?'badge--gray':'badge--orange') ?>"><?= htmlspecialchars($i['status']) ?></span></td>
-        <td><?= htmlspecialchars($i['starts_at'] ?? '-') ?> to <?= htmlspecialchars($i['ends_at'] ?? '-') ?></td>
+        <td><?= htmlspecialchars($i['starts_at'] ?? '-') ?><br><span class="inventory-date-to">to <?= htmlspecialchars($i['ends_at'] ?? '-') ?></span></td>
         <td><?= number_format($i['labels_total']) ?></td>
         <td><?= number_format($i['records_total']) ?></td>
         <td><?= number_format($i['controlled_total']) ?></td>

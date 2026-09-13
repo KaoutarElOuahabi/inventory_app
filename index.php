@@ -29,6 +29,7 @@ if ($user['role'] === 'admin') {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?= APP_NAME ?></title>
 <link rel="stylesheet" href="/assets/css/app.css">
+<link rel="icon" type="image/png" href="/assets/img/suprajit-swirl.png">
 </head>
 <body>
 <?php include __DIR__.'/assets/inc/header.php'; ?>

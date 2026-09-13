@@ -29,13 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Login — Suprajit Inventory</title>
 <link rel="stylesheet" href="/assets/css/app.css">
+<link rel="icon" type="image/png" href="/assets/img/suprajit-swirl.png">
 </head>
 <body class="login-page">
 <div class="login-wrap">
   <div class="login-logo">
-    <img src="/assets/img/suprajit-logo.png" alt="Suprajit" class="login-swirl">
+    <img src="/assets/img/suprajit-swirl.png" alt="Suprajit" class="login-swirl">
     <div>
-      <div class="login-brand">SUPRAJIT</div>
       <div class="login-sub">Physical Inventory — <?= INVENTORY_PERIOD ?></div>
     </div>
   </div>

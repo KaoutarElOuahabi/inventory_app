@@ -96,6 +96,7 @@ $total_labels = array_sum(array_column($summary, 'total'));
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Label Ranges - <?= APP_NAME ?></title>
 <link rel="stylesheet" href="/assets/css/app.css">
+<link rel="icon" type="image/png" href="/assets/img/suprajit-swirl.png">
 <style>
 .range-form { display:grid; grid-template-columns:1fr 100px 80px 80px 70px auto; gap:8px; align-items:end; }
 .range-form label { font-size:11px; font-weight:700; color:#6B7280; text-transform:uppercase; display:block; margin-bottom:4px; }
