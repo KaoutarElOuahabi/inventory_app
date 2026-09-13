@@ -84,7 +84,7 @@
 
   function formatQty(v) {
     const n = parseFloat(v);
-    return n % 1 === 0 ? n.toLocaleString() : n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+    return n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   // ── Validate ──────────────────────────────────────────────────────────────
@@ -122,7 +122,7 @@
     document.getElementById('e-pn-selected').classList.remove('hidden');
     document.getElementById('e-unit').textContent  = currentRecord.unit;
     document.getElementById('e-unit-val').value    = currentRecord.unit;
-    document.getElementById('e-qty').value         = currentRecord.quantity;
+    document.getElementById('e-qty').value         = formatQty(currentRecord.quantity);
     document.getElementById('e-obs').value         = currentRecord.observation || '';
     document.getElementById('e-qty').focus();
   });

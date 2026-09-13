@@ -72,13 +72,13 @@ if ($method === 'POST' && $action === 'edit_validate') {
     $label_id = strtoupper(trim($d['label_id'] ?? ''));
     $pn_id    = ($d['part_master_id'] ?? null) ? (int)$d['part_master_id'] : null;
     $pn       = trim($d['part_number'] ?? '');
-    $qty      = $d['quantity'] ?? '';
+    $qty      = str_replace(',', '.', (string)($d['quantity'] ?? ''));
     $unit     = trim($d['unit'] ?? '');
     $obs      = trim($d['observation'] ?? '');
 
     if (!$inventory_id || !$label_id || !$pn || $qty === '' || !$unit)
         json_err('Missing fields.');
-    if (!is_numeric($qty) || $qty < 0)
+    if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $qty))
         json_err('Invalid quantity.');
 
     $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");

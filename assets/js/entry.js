@@ -19,6 +19,13 @@
   let editingLabelId = null;
   let duplicateRecord = null;
 
+  function formatQuantity(value) {
+    const number = Number(String(value).replace(',', '.'));
+    return Number.isFinite(number)
+      ? number.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : String(value ?? '');
+  }
+
   loadRecords();
 
   // ── Scan / lookup ─────────────────────────────────────────────────────────
@@ -44,7 +51,7 @@
         <b>Label:</b> ${r.label_id}<br>
         <b>Area:</b> ${res.data.label.area_name}<br>
         <b>PN:</b> ${r.part_number}<br>
-        <b>Qty:</b> ${r.quantity} ${r.unit}<br>
+        <b>Qty:</b> ${formatQuantity(r.quantity)} ${r.unit}<br>
         <b>Entered by:</b> ${r.entered_by_name}<br>
         <b>At:</b> ${r.entered_at}<br>
         <b>Status:</b> ${r.status.replace(/_/g,' ').toUpperCase()}
@@ -187,7 +194,7 @@
         <td class="record-label">${escapeHtml(r.label_id)}</td>
         <td>${escapeHtml(r.area_name)}</td>
         <td>${escapeHtml(r.part_number)}</td>
-        <td>${escapeHtml(r.quantity)} ${escapeHtml(r.unit)}</td>
+        <td>${formatQuantity(r.quantity)} ${escapeHtml(r.unit)}</td>
         <td><span class="status-pill status-${escapeHtml(r.status)}">${escapeHtml(r.status.replace(/_/g, ' '))}</span></td>
         <td class="record-actions">${editable
           ? `<button type="button" class="btn btn-sm btn-outline js-edit-record" data-label="${escapeHtml(r.label_id)}">Edit</button>
@@ -216,7 +223,7 @@
     document.getElementById('f-pn-selected').classList.remove('hidden');
     document.getElementById('f-unit-display').textContent = record.unit;
     document.getElementById('f-unit').value = record.unit;
-    document.getElementById('f-qty').value = record.quantity;
+    document.getElementById('f-qty').value = formatQuantity(record.quantity);
     document.getElementById('f-obs').value = record.observation || '';
     document.getElementById('btn-submit').textContent = 'UPDATE ENTRY';
     formError.classList.add('hidden');

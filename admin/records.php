@@ -129,7 +129,7 @@ function status_badge(string $s): string {
       <td><?= htmlspecialchars($r['area_name']) ?></td>
       <td><?= htmlspecialchars($r['part_number']) ?></td>
       <td class="td-desc"><?= htmlspecialchars($r['pn_desc'] ?? '') ?></td>
-      <td><?= number_format((float)$r['quantity'],3) ?></td>
+      <td><?= number_format((float)$r['quantity'],2,',','.') ?></td>
       <td><?= htmlspecialchars($r['unit']) ?></td>
       <td class="td-obs"><?= htmlspecialchars($r['observation'] ?? '') ?></td>
       <td><?= htmlspecialchars($r['entered_by_name']) ?></td>

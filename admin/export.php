@@ -34,7 +34,7 @@ if ($type === 'records') {
                  'Status','Corrected']);
     foreach ($rows as $r)
         fputcsv($f, [$r['label_id'],$r['area_name'],$r['part_number'],$r['description'],
-                     $r['quantity'],$r['unit'],$r['observation'],$r['entered_by'],
+                     number_format((float)$r['quantity'],2,',','.'),$r['unit'],$r['observation'],$r['entered_by'],
                      $r['entered_at'],$r['controller'],$r['controlled_at'],
                      $r['status'], $r['corrected_during_control']?'Yes':'No']);
     fclose($f); exit;
