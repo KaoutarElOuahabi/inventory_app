@@ -133,6 +133,7 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
           <input type="hidden" name="act" value="set_perm">
           <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
           <div class="perm-title">Permissions for <?= htmlspecialchars($u['name']) ?></div>
+          <p class="perm-help">Select every area this user should work in. To move the user, clear the old area, select the new area, then save.</p>
           <?php
           $perm_st = db()->prepare("SELECT * FROM user_area_permissions WHERE user_id=?");
           $perm_st->execute([$u['id']]);

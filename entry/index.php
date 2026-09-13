@@ -24,6 +24,14 @@ if (!$inventories) {
   header('Location: /index.php?err=no_active_inventory'); exit;
 }
 $active_inventory = $inventories[0];
+$range_st = db()->prepare("SELECT a.area_name, COUNT(il.id) AS label_total,
+  MIN(il.label_id) AS first_label, MAX(il.label_id) AS last_label
+  FROM areas a
+  LEFT JOIN inventory_labels il ON il.area_id=a.id AND il.inventory_id=?
+  WHERE a.id IN (" . implode(',', array_fill(0, count($areas), '?')) . ")
+  GROUP BY il.area_id, a.area_name ORDER BY a.area_name");
+$range_st->execute(array_merge([$active_inventory['id']], array_column($areas, 'id')));
+$area_ranges = $range_st->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -43,6 +51,17 @@ $active_inventory = $inventories[0];
   <div class="scan-zone">
     <div class="entry-inventory">Inventory: <b><?= htmlspecialchars($active_inventory['name']) ?></b></div>
     <input type="hidden" id="inventory-id" value="<?= $active_inventory['id'] ?>">
+    <div class="entry-permission-title">Your assigned areas</div>
+    <div class="entry-area-list">
+      <?php foreach ($area_ranges as $range): ?>
+      <div class="entry-area-card">
+        <strong><?= htmlspecialchars($range['area_name']) ?></strong>
+        <span><?= number_format($range['label_total']) ?> labels</span>
+        <code><?= htmlspecialchars($range['first_label']) ?> - <?= htmlspecialchars($range['last_label']) ?></code>
+      </div>
+      <?php endforeach; ?>
+      <?php if (!$area_ranges): ?><div class="entry-area-empty">No label range has been created for your assigned areas yet.</div><?php endif; ?>
+    </div>
     <div class="scan-zone-title">SCAN OR ENTER LABEL ID</div>
     <div class="scan-row">
       <input type="text" id="label-scan" class="scan-input"

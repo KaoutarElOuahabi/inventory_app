@@ -193,6 +193,15 @@ main { max-width: 900px; margin: 0 auto; padding: 20px 16px 80px; }
 }
 .entry-inventory { color: var(--c-sub); font-size: 13px; margin-bottom: 10px; }
 .entry-inventory b { color: var(--c-primary); }
+.entry-permission-title { color: var(--c-sub); font-size: 11px; font-weight: 700;
+                          letter-spacing: .08em; text-transform: uppercase; margin-bottom: 7px; }
+.entry-area-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.entry-area-card { display: grid; gap: 2px; min-width: 150px; padding: 8px 10px;
+                   background: #F0F4FF; border: 1px solid #C7D2FE; border-radius: var(--r); }
+.entry-area-card strong { color: var(--c-primary); font-size: 13px; }
+.entry-area-card span { color: var(--c-sub); font-size: 11px; }
+.entry-area-card code { color: var(--c-text); font-size: 12px; }
+.entry-area-empty { color: var(--c-warning); font-size: 13px; }
 
 /* ── ENTRY RECORDS ────────────────────────────────────────────── */
 .entry-records { background: var(--c-surface); border: 1px solid var(--c-border);
@@ -667,6 +676,7 @@ main { max-width: 900px; margin: 0 auto; padding: 20px 16px 80px; }
 .perm-row { background: #F8FAFF; }
 .perm-form { padding: 16px; }
 .perm-title { font-weight: 700; margin-bottom: 12px; color: var(--c-primary); }
+.perm-help { color: var(--c-sub); font-size: 13px; margin: -4px 0 14px; }
 .perm-grid  { display: grid; grid-template-columns: repeat(auto-fill,minmax(120px,1fr)); gap: 10px; }
 .perm-area-block {
   background: var(--c-surface);
