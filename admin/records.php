@@ -80,7 +80,7 @@ function status_badge(string $s): string {
   </div>
 
   <!-- Filters -->
-  <form method="GET" class="filter-bar">
+  <form method="GET" class="filter-bar" id="records-filter">
     <select name="inventory_id" class="filter-select">
       <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $f_inventory===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?></option><?php endforeach; ?>
     </select>
@@ -166,5 +166,17 @@ function status_badge(string $s): string {
 
 </main>
 <script src="/assets/js/app.js"></script>
+<script>
+const recordsFilter = document.getElementById('records-filter');
+recordsFilter.querySelectorAll('select').forEach(select => {
+  select.addEventListener('change', () => recordsFilter.submit());
+});
+const recordsSearch = recordsFilter.querySelector('[name="q"]');
+let searchTimer;
+recordsSearch.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => recordsFilter.submit(), 350);
+});
+</script>
 </body>
 </html>
