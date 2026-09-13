@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['user_id'] = $u['id'];
             db()->prepare("UPDATE users SET last_login=NOW() WHERE id=?")->execute([$u['id']]);
             audit($u['id'], 'LOGIN');
-            header('Location: /index.php'); exit;
+            header('Location: '.($u['role'] === 'admin' ? '/admin/dashboard.php' : '/index.php')); exit;
         }
     }
     $error = 'Invalid username or password.';
