@@ -619,6 +619,12 @@ main { max-width: 900px; margin: 0 auto; padding: 20px 16px 80px; }
 .td-actions { white-space: nowrap; display: flex; gap: 4px; }
 .password-reset { display: inline-block; position: relative; }
 .password-reset summary { list-style: none; }
+.user-edit { display: inline-block; position: relative; }
+.user-edit summary { list-style: none; }
+.user-edit-form { position: absolute; right: 0; top: calc(100% + 5px); z-index: 20; display: grid;
+                  gap: 5px; width: 190px; padding: 8px; background: var(--c-surface);
+                  border: 1px solid var(--c-border); border-radius: var(--r); box-shadow: var(--shadow-lg); }
+.user-edit-form .form-input { width: 100%; padding: 5px 7px; font-size: 12px; }
 .password-reset-form { position: absolute; right: 0; top: calc(100% + 5px); z-index: 20; display: flex;
                        gap: 5px; padding: 8px; background: var(--c-surface); border: 1px solid var(--c-border);
                        border-radius: var(--r); box-shadow: var(--shadow-lg); }

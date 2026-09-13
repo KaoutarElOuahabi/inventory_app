@@ -39,6 +39,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($act === 'update_user') {
+      $tid = (int)($_POST['user_id'] ?? 0);
+      $name = trim($_POST['name'] ?? '');
+      $login = trim($_POST['login'] ?? '');
+      if (!$tid || !$name || !$login) {
+        $err = 'Name and username are required.';
+      } else {
+        try {
+          db()->prepare("UPDATE users SET name=?, login=? WHERE id=?")
+            ->execute([$name, $login, $tid]);
+          audit($user['id'], 'USER_UPDATE', null, null, 'user_id', null, (string)$tid);
+          $msg = 'User details updated.';
+        } catch (\PDOException $e) {
+          $err = 'Username already exists.';
+        }
+      }
+    }
+
     if ($act === 'reset_password') {
       $tid = (int)($_POST['user_id'] ?? 0);
       $new_password = $_POST['new_password'] ?? '';
@@ -124,6 +142,16 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
       <td><?= $u['active'] ? '<span class="badge badge--green">Active</span>' : '<span class="badge">Inactive</span>' ?></td>
       <td><?= $u['last_login'] ?? 'Never' ?></td>
       <td class="td-actions">
+        <details class="user-edit">
+          <summary class="btn btn-outline btn-xs">Edit</summary>
+          <form method="POST" class="user-edit-form">
+            <input type="hidden" name="act" value="update_user">
+            <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
+            <input type="text" name="name" value="<?= htmlspecialchars($u['name']) ?>" class="form-input" placeholder="Full name" required>
+            <input type="text" name="login" value="<?= htmlspecialchars($u['login']) ?>" class="form-input" placeholder="Username" required>
+            <button class="btn btn-primary btn-xs" type="submit">Save</button>
+          </form>
+        </details>
         <?php if ($u['id'] !== $user['id']): ?>
         <form method="POST" style="display:inline">
           <input type="hidden" name="act" value="toggle">
