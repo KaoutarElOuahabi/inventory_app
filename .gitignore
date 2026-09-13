@@ -1,0 +1,26 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+config.local.php
+
+# Composer dependencies (Railway installs these from composer.json)
+/vendor/
+
+# Local imports and inventory source data
+MM60.csv
+List.xlsx
+db/*.csv
+db/*.xlsx
+
+# Database exports and local runtime files
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+
+# Logs and operating-system/editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/

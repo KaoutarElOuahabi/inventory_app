@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body class="login-page">
 <div class="login-wrap">
   <div class="login-logo">
-    <img src="/assets/img/swirl.png" alt="Suprajit" class="login-swirl">
+    <img src="/assets/img/suprajit-logo.png" alt="Suprajit" class="login-swirl">
     <div>
       <div class="login-brand">SUPRAJIT</div>
       <div class="login-sub">Physical Inventory — <?= INVENTORY_PERIOD ?></div>

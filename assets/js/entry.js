@@ -15,6 +15,10 @@
 
   // State
   let currentArea = null;
+  let editingLabelId = null;
+  let duplicateRecord = null;
+
+  loadRecords();
 
   // ── Scan / lookup ─────────────────────────────────────────────────────────
   scanInput.addEventListener('keydown', e => {
@@ -34,6 +38,7 @@
     if (!res.data.is_new) {
       // Show duplicate modal
       const r = res.data.record;
+      duplicateRecord = { ...r, area_name: res.data.label.area_name };
       dupDetail.innerHTML = `
         <b>Label:</b> ${r.label_id}<br>
         <b>Area:</b> ${res.data.label.area_name}<br>
@@ -49,6 +54,8 @@
 
     // New label — populate form
     const lbl = res.data.label;
+    editingLabelId = null;
+    document.getElementById('btn-submit').textContent = 'SUBMIT ENTRY';
     currentArea = lbl;
     feedback.textContent = '✅ Label found: ' + lbl.area_name;
     document.getElementById('lbl-area-tag').textContent  = lbl.area_name;
@@ -116,7 +123,9 @@
     btn.disabled = true;
     btn.textContent = 'Submitting…';
 
-    const res = await API.post('/api/label.php?action=submit', data);
+    const action = editingLabelId ? 'update' : 'submit';
+    if (editingLabelId) data.label_id = editingLabelId;
+    const res = await API.post(`/api/label.php?action=${action}`, data);
 
     btn.disabled = false;
     btn.textContent = 'SUBMIT ENTRY';
@@ -124,6 +133,8 @@
     if (!res.ok) { showErr(res.msg); return; }
 
     labelForm.classList.add('hidden');
+    editingLabelId = null;
+    loadRecords();
     scanInput.value = '';
     feedback.textContent = '';
     showSuccess(successFlash, successMsg, res.msg, () => {
@@ -139,6 +150,7 @@
   // ── Cancel ────────────────────────────────────────────────────────────────
   document.getElementById('btn-cancel').addEventListener('click', () => {
     labelForm.classList.add('hidden');
+    editingLabelId = null;
     scanInput.value = '';
     feedback.textContent = '';
     scanInput.focus();
@@ -152,10 +164,80 @@
   });
   document.getElementById('dup-view').addEventListener('click', () => {
     dupModal.classList.add('hidden');
-    // Admin can view the record (just close for now)
+    if (duplicateRecord && duplicateRecord.status === 'waiting_control') {
+      openEditRecord(duplicateRecord);
+    } else {
+      feedback.textContent = 'This record is already controlled and cannot be edited from Data Entry.';
+    }
     scanInput.value = '';
-    scanInput.focus();
   });
+
+  // ── Existing entries ──────────────────────────────────────────────────────
+  async function loadRecords() {
+    const status = document.getElementById('entry-records-status');
+    const body = document.getElementById('entry-records-body');
+    const res = await API.get('/api/label.php?action=list');
+    if (!res.ok) { status.textContent = res.msg; return; }
+    status.textContent = res.data.length ? `${res.data.length} recent entries shown` : 'No entries yet.';
+    body.innerHTML = res.data.map(r => {
+      const editable = r.status === 'waiting_control';
+      return `<tr>
+        <td class="record-label">${escapeHtml(r.label_id)}</td>
+        <td>${escapeHtml(r.area_name)}</td>
+        <td>${escapeHtml(r.part_number)}</td>
+        <td>${escapeHtml(r.quantity)} ${escapeHtml(r.unit)}</td>
+        <td><span class="status-pill status-${escapeHtml(r.status)}">${escapeHtml(r.status.replace(/_/g, ' '))}</span></td>
+        <td class="record-actions">${editable
+          ? `<button type="button" class="btn btn-sm btn-outline js-edit-record" data-label="${escapeHtml(r.label_id)}">Edit</button>
+             <button type="button" class="btn btn-sm btn-danger js-delete-record" data-label="${escapeHtml(r.label_id)}">Delete</button>`
+          : '<span class="record-locked">Controlled</span>'}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  }
+
+  async function openEditRecord(record) {
+    editingLabelId = record.label_id;
+    document.getElementById('lbl-area-tag').textContent = record.area_name;
+    document.getElementById('lbl-id-value').textContent = record.label_id;
+    document.getElementById('f-label-id').value = record.label_id;
+    document.getElementById('f-area-id').value = record.area_id;
+    document.getElementById('f-area-display').textContent = record.area_name;
+    document.getElementById('f-pn-search').value = '';
+    document.getElementById('f-pn-id').value = record.part_master_id || '';
+    document.getElementById('f-pn-number').value = record.part_number;
+    document.getElementById('f-pn-disp-num').textContent = record.part_number;
+    document.getElementById('f-pn-disp-desc').textContent = record.pn_desc || '';
+    document.getElementById('f-pn-selected').classList.remove('hidden');
+    document.getElementById('f-unit-display').textContent = record.unit;
+    document.getElementById('f-unit').value = record.unit;
+    document.getElementById('f-qty').value = record.quantity;
+    document.getElementById('f-obs').value = record.observation || '';
+    document.getElementById('btn-submit').textContent = 'UPDATE ENTRY';
+    formError.classList.add('hidden');
+    labelForm.classList.remove('hidden');
+    labelForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  document.getElementById('entry-records-body').addEventListener('click', async e => {
+    const edit = e.target.closest('.js-edit-record');
+    if (edit) {
+      const res = await API.get(`/api/label.php?action=check&id=${encodeURIComponent(edit.dataset.label)}`);
+      if (res.ok && res.data.record) openEditRecord({ ...res.data.record, area_name: res.data.label.area_name });
+      else alert(res.msg || 'Unable to load record.');
+      return;
+    }
+    const del = e.target.closest('.js-delete-record');
+    if (del && confirm(`Delete entry ${del.dataset.label}? This cannot be undone.`)) {
+      const res = await API.post('/api/label.php?action=delete', { label_id: del.dataset.label });
+      if (!res.ok) alert(res.msg); else loadRecords();
+    }
+  });
+
+  document.getElementById('btn-refresh-records').addEventListener('click', loadRecords);
 
   // ── Camera ────────────────────────────────────────────────────────────────
   initCamera({

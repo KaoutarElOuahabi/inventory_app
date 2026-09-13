@@ -7,8 +7,7 @@ $curr_user    = $curr_user ?? current_user();
 ?>
 <header class="app-header">
   <a href="/index.php" class="header-brand">
-    <img src="/assets/img/swirl.png" alt="" class="header-swirl">
-    SINV
+    <img src="/assets/img/suprajit-logo.png" alt="Suprajit" class="header-logo">
   </a>
 
   <nav class="header-nav">

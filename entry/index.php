@@ -127,6 +127,25 @@ if (!$areas) {
     <div class="success-flash-next">Ready for next label…</div>
   </div>
 
+  <section class="entry-records">
+    <div class="entry-records-head">
+      <div>
+        <h2 class="section-title">Recent entries</h2>
+        <p class="section-subtitle">Entries in your permitted areas. Controlled records are read-only here.</p>
+      </div>
+      <button type="button" id="btn-refresh-records" class="btn btn-outline">Refresh</button>
+    </div>
+    <div id="entry-records-status" class="scan-feedback">Loading entries…</div>
+    <div class="table-wrap">
+      <table class="data-table entry-records-table">
+        <thead>
+          <tr><th>Label</th><th>Area</th><th>Part Number</th><th>Quantity</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="entry-records-body"></tbody>
+      </table>
+    </div>
+  </section>
+
   <!-- ── DUPLICATE WARNING MODAL ────────────────────────────── -->
   <div id="dup-modal" class="modal hidden">
     <div class="modal-box">
@@ -134,7 +153,7 @@ if (!$areas) {
       <div id="dup-detail" class="dup-detail"></div>
       <div class="modal-actions">
         <button id="dup-cancel" class="btn btn-secondary">Cancel</button>
-        <button id="dup-view"   class="btn btn-outline">View Record</button>
+        <button id="dup-view"   class="btn btn-outline">Edit Record</button>
       </div>
     </div>
   </div>
