@@ -15,7 +15,7 @@ if ($user['role'] === 'admin') {
     $areas = $st->fetchAll();
 }
 if (!$areas) { header('Location: /index.php?err=no_control_permission'); exit; }
-$active_inventory = db()->query("SELECT * FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetch();
+$active_inventory = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC LIMIT 1")->fetch();
 if (!$active_inventory) { header('Location: /index.php?err=no_active_inventory'); exit; }
 ?>
 <!DOCTYPE html>

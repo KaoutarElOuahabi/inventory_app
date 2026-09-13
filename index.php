@@ -2,7 +2,6 @@
 require_once __DIR__.'/config.php';
 start_session();
 $user = require_login();
-$active_inventory = db()->query("SELECT * FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetch();
 
 // Get user permissions across all areas
 $perms = [];
@@ -37,7 +36,7 @@ if ($user['role'] === 'admin') {
 <main class="home-main">
   <div class="home-period">
     <span class="home-period-label">INVENTORY</span>
-    <span class="home-period-value"><?= htmlspecialchars($active_inventory['name'] ?? INVENTORY_PERIOD) ?></span>
+    <span class="home-period-value"><?= INVENTORY_PERIOD ?></span>
   </div>
 
   <div class="home-grid">
@@ -88,11 +87,6 @@ if ($user['role'] === 'admin') {
       <div class="home-card-icon">🏷️</div>
       <div class="home-card-title">LABEL RANGES</div>
       <div class="home-card-sub">Define and manage label IDs</div>
-    </a>
-    <a href="/admin/inventories.php" class="home-card home-card--admin">
-      <div class="home-card-icon">🗂️</div>
-      <div class="home-card-title">INVENTORIES</div>
-      <div class="home-card-sub">Create cycles and view history</div>
     </a>
     <a href="/admin/audit.php" class="home-card home-card--admin">
       <div class="home-card-icon">🔍</div>

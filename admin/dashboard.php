@@ -4,7 +4,7 @@ start_session();
 $user = require_admin();
 $inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
 $inventory_id = (int)($_GET['inventory_id'] ?? 0);
-if (!$inventory_id) $inventory_id = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
+if (!$inventory_id) $inventory_id = (int)(db()->query("SELECT id FROM inventories ORDER BY status='active' DESC, id DESC LIMIT 1")->fetchColumn() ?: 0);
 $selected_inventory = null;
 foreach ($inventories as $inventory) if ((int)$inventory['id'] === $inventory_id) $selected_inventory = $inventory;
 
@@ -51,11 +51,8 @@ $areas_st = db()->prepare("
 
 <main class="admin-main">
   <div class="page-title">Inventory Dashboard
-    <span class="page-period"><?= htmlspecialchars($selected_inventory['name'] ?? INVENTORY_PERIOD) ?></span>
+    <span class="page-period"><?= INVENTORY_PERIOD ?></span>
   </div>
-  <form method="GET" class="filter-bar"><label>Inventory</label><select name="inventory_id" class="filter-select" onchange="this.form.submit()">
-    <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $inventory_id===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?> (<?= $i['status'] ?>)</option><?php endforeach; ?>
-  </select></form>
 
   <!-- ── GLOBAL KPIs ─────────────────────────────────────────────────────── -->
   <div class="kpi-grid">

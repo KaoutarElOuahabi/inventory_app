@@ -7,7 +7,7 @@ $msg = $err = '';
 $selected_inventory_id = (int)($_GET['inventory_id'] ?? $_POST['inventory_id'] ?? 0);
 $inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
 if (!$selected_inventory_id) {
-  $selected_inventory_id = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
+  $selected_inventory_id = (int)(db()->query("SELECT id FROM inventories ORDER BY status='active' DESC, id DESC LIMIT 1")->fetchColumn() ?: 0);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -112,9 +112,6 @@ $total_labels = array_sum(array_column($summary, 'total'));
   </div>
   <?php if ($msg): ?><div class="alert alert-success"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
   <?php if ($err): ?><div class="alert alert-error"><?= htmlspecialchars($err) ?></div><?php endif; ?>
-  <form method="GET" class="filter-bar"><label>Inventory</label><select name="inventory_id" class="filter-select" onchange="this.form.submit()">
-    <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $selected_inventory_id===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?> (<?= $i['status'] ?>)</option><?php endforeach; ?>
-  </select></form>
   <div style="background:#fff;border:2px solid #1B2F6E;border-radius:8px;padding:20px;margin-bottom:24px">
     <div style="font-weight:700;color:#1B2F6E;margin-bottom:16px;font-size:15px">Generate Label Range</div>
     <form method="POST">

@@ -39,6 +39,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($act === 'reset_password') {
+      $tid = (int)($_POST['user_id'] ?? 0);
+      $new_password = $_POST['new_password'] ?? '';
+      if (!$tid || strlen($new_password) < 8) {
+        $err = 'New password must contain at least 8 characters.';
+      } else {
+        db()->prepare("UPDATE users SET password=? WHERE id=?")
+          ->execute([password_hash($new_password, PASSWORD_DEFAULT), $tid]);
+        audit($user['id'], 'USER_PASSWORD_RESET', null, null, 'user_id', null, (string)$tid);
+        $msg = 'Password updated. The user can log in with the new password.';
+      }
+    }
+
     if ($act === 'set_perm') {
         $tid   = (int)$_POST['user_id'];
         $areas = db()->query("SELECT id FROM areas WHERE active=1")->fetchAll(\PDO::FETCH_COLUMN);
@@ -124,6 +137,17 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
                 onclick="togglePerm(<?= $u['id'] ?>, '<?= htmlspecialchars($u['name']) ?>')">
           Permissions
         </button>
+        <?php if ($u['id'] !== $user['id']): ?>
+        <details class="password-reset">
+          <summary class="btn btn-outline btn-xs">Reset password</summary>
+          <form method="POST" class="password-reset-form">
+            <input type="hidden" name="act" value="reset_password">
+            <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
+            <input type="password" name="new_password" class="form-input" minlength="8" placeholder="New password" required>
+            <button class="btn btn-primary btn-xs" type="submit">Save</button>
+          </form>
+        </details>
+        <?php endif; ?>
       </td>
     </tr>
     <!-- Permissions panel (hidden) -->

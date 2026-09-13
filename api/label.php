@@ -19,10 +19,6 @@ if ($method === 'GET' && $action === 'list') {
                   ON uap.area_id=ir.area_id AND uap.user_id=? AND uap.can_data_entry=1";
         $params[] = $user['id'];
     }
-    if ($inventory_id) {
-        $sql .= " WHERE ir.inventory_id=?";
-        array_unshift($params, $inventory_id);
-    }
     $sql .= " ORDER BY ir.updated_at DESC, ir.id DESC LIMIT 200";
     $st = db()->prepare($sql);
     $st->execute($params);
@@ -46,9 +42,6 @@ if ($method === 'GET' && $action === 'check') {
     $label = $st->fetch();
     if (!$label) json_err("Label $label_id is not in the inventory list.", 404);
 
-        $active = db()->prepare("SELECT name FROM inventories WHERE id=? AND status='active'");
-        $active->execute([$inventory_id]);
-        if (!$active->fetch()) json_err('This inventory is not active.', 409);
 
     // Check user permission for this area
     if ($user['role'] !== 'admin' && !user_can($user['id'], $label['area_id'], 'can_data_entry')) {
@@ -96,7 +89,7 @@ if ($method === 'POST' && $action === 'submit') {
     $st = db()->prepare("SELECT id FROM inventory_labels WHERE inventory_id=? AND label_id=? AND area_id=?");
     $st->execute([$inventory_id, $label_id, $area_id]);
     if (!$st->fetch()) json_err('Label does not belong to this inventory and area.', 400);
-    $st = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
+    $st = db()->prepare("SELECT id FROM inventories WHERE id=?");
     $st->execute([$inventory_id]);
     if (!$st->fetch()) json_err('This inventory is not active.', 409);
 

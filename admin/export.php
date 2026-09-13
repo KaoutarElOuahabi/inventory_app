@@ -5,7 +5,7 @@ require_admin();
 
 $type = $_GET['type'] ?? '';
 $inventory_id = (int)($_GET['inventory_id'] ?? 0);
-if (!$inventory_id) $inventory_id = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
+if (!$inventory_id) $inventory_id = (int)(db()->query("SELECT id FROM inventories ORDER BY status='active' DESC, id DESC LIMIT 1")->fetchColumn() ?: 0);
 $inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
 
 if ($type === 'records') {
@@ -71,9 +71,6 @@ if ($type === 'audit') {
 <?php include __DIR__.'/../assets/inc/header.php'; ?>
 <main class="admin-main">
   <div class="page-title">Export Data</div>
-  <form method="GET" class="filter-bar"><label>Inventory</label><select name="inventory_id" class="filter-select" onchange="this.form.submit()">
-    <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $inventory_id===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?> (<?= $i['status'] ?>)</option><?php endforeach; ?>
-  </select></form>
   <div class="export-grid">
     <div class="export-card">
       <div class="export-icon">📊</div>

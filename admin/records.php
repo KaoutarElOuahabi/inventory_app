@@ -6,7 +6,7 @@ $user = require_admin();
 $areas    = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name")->fetchAll();
 $inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
 $f_inventory = (int)($_GET['inventory_id'] ?? 0);
-if (!$f_inventory) $f_inventory = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
+if (!$f_inventory) $f_inventory = (int)(db()->query("SELECT id FROM inventories ORDER BY status='active' DESC, id DESC LIMIT 1")->fetchColumn() ?: 0);
 $statuses = ['waiting_control','controlled','controlled_corrected'];
 
 // Filters
@@ -81,9 +81,6 @@ function status_badge(string $s): string {
 
   <!-- Filters -->
   <form method="GET" class="filter-bar" id="records-filter">
-    <select name="inventory_id" class="filter-select">
-      <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $f_inventory===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?></option><?php endforeach; ?>
-    </select>
     <input type="text" name="q" placeholder="Label ID or PN…"
            value="<?= htmlspecialchars($f_search) ?>" class="filter-input">
     <select name="area" class="filter-select">

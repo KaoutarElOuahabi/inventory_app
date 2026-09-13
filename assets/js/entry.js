@@ -178,7 +178,7 @@
   async function loadRecords() {
     const status = document.getElementById('entry-records-status');
     const body = document.getElementById('entry-records-body');
-    const res = await API.get(`/api/label.php?action=list&inventory_id=${inventoryId}`);
+    const res = await API.get('/api/label.php?action=list');
     if (!res.ok) { status.textContent = res.msg; return; }
     status.textContent = res.data.length ? `${res.data.length} recent entries shown` : 'No entries yet.';
     body.innerHTML = res.data.map(r => {
