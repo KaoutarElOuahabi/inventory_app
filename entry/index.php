@@ -57,7 +57,11 @@ $area_ranges = $range_st->fetchAll();
       <div class="entry-area-card">
         <strong><?= htmlspecialchars($range['area_name']) ?></strong>
         <span><?= number_format($range['label_total']) ?> labels</span>
-        <code><?= htmlspecialchars($range['first_label']) ?> - <?= htmlspecialchars($range['last_label']) ?></code>
+        <?php if ((int)$range['label_total'] > 0): ?>
+          <code><?= htmlspecialchars((string)$range['first_label']) ?> - <?= htmlspecialchars((string)$range['last_label']) ?></code>
+        <?php else: ?>
+          <code class="entry-area-empty">No labels generated yet</code>
+        <?php endif; ?>
       </div>
       <?php endforeach; ?>
       <?php if (!$area_ranges): ?><div class="entry-area-empty">No label range has been created for your assigned areas yet.</div><?php endif; ?>
