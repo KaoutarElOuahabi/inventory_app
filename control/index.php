@@ -15,6 +15,8 @@ if ($user['role'] === 'admin') {
     $areas = $st->fetchAll();
 }
 if (!$areas) { header('Location: /index.php?err=no_control_permission'); exit; }
+$active_inventory = db()->query("SELECT * FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetch();
+if (!$active_inventory) { header('Location: /index.php?err=no_active_inventory'); exit; }
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -31,6 +33,8 @@ if (!$areas) { header('Location: /index.php?err=no_control_permission'); exit; }
 
   <!-- SCAN -->
   <div class="scan-zone">
+    <div class="entry-inventory">Inventory: <b><?= htmlspecialchars($active_inventory['name']) ?></b></div>
+    <input type="hidden" id="inventory-id" value="<?= $active_inventory['id'] ?>">
     <div class="scan-zone-title">SCAN INVENTORY LABEL TO CONTROL</div>
     <div class="scan-row">
       <input type="text" id="ctrl-scan" class="scan-input"

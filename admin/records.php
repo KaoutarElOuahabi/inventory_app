@@ -4,6 +4,9 @@ start_session();
 $user = require_admin();
 
 $areas    = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name")->fetchAll();
+$inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
+$f_inventory = (int)($_GET['inventory_id'] ?? 0);
+if (!$f_inventory) $f_inventory = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
 $statuses = ['waiting_control','controlled','controlled_corrected'];
 
 // Filters
@@ -16,6 +19,7 @@ $per_page = 50;
 $offset   = ($page-1)*$per_page;
 
 $where = ['1=1']; $params = [];
+if ($f_inventory) { $where[] = 'ir.inventory_id=?'; $params[] = $f_inventory; }
 if ($f_area)   { $where[] = 'ir.area_id=?';   $params[] = $f_area; }
 if ($f_status) { $where[] = 'ir.status=?';    $params[] = $f_status; }
 if ($f_search) { $where[] = '(ir.label_id LIKE ? OR ir.part_number LIKE ?)';
@@ -76,6 +80,9 @@ function status_badge(string $s): string {
 
   <!-- Filters -->
   <form method="GET" class="filter-bar">
+    <select name="inventory_id" class="filter-select">
+      <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $f_inventory===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?></option><?php endforeach; ?>
+    </select>
     <input type="text" name="q" placeholder="Label ID or PN…"
            value="<?= htmlspecialchars($f_search) ?>" class="filter-input">
     <select name="area" class="filter-select">

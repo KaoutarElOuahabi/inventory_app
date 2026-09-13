@@ -2,30 +2,40 @@
 require_once __DIR__.'/../config.php';
 start_session();
 $user = require_admin();
+$inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
+$inventory_id = (int)($_GET['inventory_id'] ?? 0);
+if (!$inventory_id) $inventory_id = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
+$selected_inventory = null;
+foreach ($inventories as $inventory) if ((int)$inventory['id'] === $inventory_id) $selected_inventory = $inventory;
 
 // ── KPIs ─────────────────────────────────────────────────────────────────────
-$total_labels = db()->query("SELECT COUNT(*) FROM inventory_labels")->fetchColumn();
-$entered      = db()->query("SELECT COUNT(*) FROM inventory_records")->fetchColumn();
-$controlled   = db()->query("SELECT COUNT(*) FROM inventory_records WHERE controlled=1")->fetchColumn();
-$waiting      = db()->query("SELECT COUNT(*) FROM inventory_records WHERE controlled=0")->fetchColumn();
-$corrected    = db()->query("SELECT COUNT(*) FROM inventory_records WHERE corrected_during_control=1")->fetchColumn();
+$count = function (string $sql, array $params = []) {
+  $st = db()->prepare($sql); $st->execute($params); return $st->fetchColumn();
+};
+$total_labels = $count("SELECT COUNT(*) FROM inventory_labels WHERE inventory_id=?", [$inventory_id]);
+$entered      = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_id=?", [$inventory_id]);
+$controlled   = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_id=? AND controlled=1", [$inventory_id]);
+$waiting      = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_id=? AND controlled=0", [$inventory_id]);
+$corrected    = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_id=? AND corrected_during_control=1", [$inventory_id]);
 $pct_entry    = $total_labels ? round($entered / $total_labels * 100) : 0;
 $pct_ctrl     = $entered      ? round($controlled / $entered * 100)   : 0;
 
 // ── Per-area breakdown ────────────────────────────────────────────────────────
-$areas_data = db()->query("
+$areas_st = db()->prepare("
     SELECT a.area_name,
            COUNT(il.id)                                      AS total,
            COUNT(ir.id)                                      AS entered,
            SUM(CASE WHEN ir.controlled=1 THEN 1 ELSE 0 END) AS controlled,
            SUM(CASE WHEN ir.corrected_during_control=1 THEN 1 ELSE 0 END) AS corrected
     FROM areas a
-    LEFT JOIN inventory_labels il ON il.area_id = a.id
-    LEFT JOIN inventory_records ir ON ir.label_id = il.label_id
+    LEFT JOIN inventory_labels il ON il.area_id = a.id AND il.inventory_id=?
+    LEFT JOIN inventory_records ir ON ir.inventory_id=il.inventory_id AND ir.label_id = il.label_id
     WHERE a.active=1
     GROUP BY a.id, a.area_name
     ORDER BY a.area_name
-")->fetchAll();
+  ");
+  $areas_st->execute([$inventory_id]);
+  $areas_data = $areas_st->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -40,8 +50,11 @@ $areas_data = db()->query("
 
 <main class="admin-main">
   <div class="page-title">Inventory Dashboard
-    <span class="page-period"><?= INVENTORY_PERIOD ?></span>
+    <span class="page-period"><?= htmlspecialchars($selected_inventory['name'] ?? INVENTORY_PERIOD) ?></span>
   </div>
+  <form method="GET" class="filter-bar"><label>Inventory</label><select name="inventory_id" class="filter-select" onchange="this.form.submit()">
+    <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $inventory_id===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?> (<?= $i['status'] ?>)</option><?php endforeach; ?>
+  </select></form>
 
   <!-- ── GLOBAL KPIs ─────────────────────────────────────────────────────── -->
   <div class="kpi-grid">

@@ -5,6 +5,14 @@
  */
 require_once __DIR__.'/../config.php';
 
+$inventory_id = (int)($argv[1] ?? 0);
+if (!$inventory_id) {
+    $inventory_id = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
+}
+if (!$inventory_id) {
+    die("ERROR: Create and activate an inventory before importing labels.\n");
+}
+
 $xlsx = __DIR__.'/List.xlsx';
 if (!file_exists($xlsx)) {
     $xlsx = dirname(__DIR__).'/List.xlsx';
@@ -36,13 +44,13 @@ foreach ($wb->getAllSheets() as $ws) {
     $rows = $ws->toArray();
     array_shift($rows); // skip header
 
-    $ins = db()->prepare("INSERT IGNORE INTO inventory_labels (label_id,area_id) VALUES (?,?)");
+    $ins = db()->prepare("INSERT IGNORE INTO inventory_labels (inventory_id,label_id,area_id) VALUES (?,?,?)");
     $cnt = 0;
     foreach ($rows as $row) {
         $l1 = trim($row[2] ?? '');
         $l2 = trim($row[3] ?? '');
-        if ($l1) { $ins->execute([$l1, $area['id']]); $cnt++; }
-        if ($l2) { $ins->execute([$l2, $area['id']]); $cnt++; }
+        if ($l1) { $ins->execute([$inventory_id, $l1, $area['id']]); $cnt++; }
+        if ($l2) { $ins->execute([$inventory_id, $l2, $area['id']]); $cnt++; }
     }
     echo "  $title: $cnt labels imported\n";
     $total += $cnt;

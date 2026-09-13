@@ -8,8 +8,9 @@ $action = $_GET['action'] ?? '';
 
 // ── GET /api/control.php?action=fetch&id=A001 ─────────────────────────────────
 if ($method === 'GET' && $action === 'fetch') {
+    $inventory_id = (int)($_GET['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($_GET['id'] ?? ''));
-    if (!$label_id) json_err('Label ID required.');
+    if (!$label_id || !$inventory_id) json_err('Inventory and Label ID are required.');
 
     $st = db()->prepare("
         SELECT ir.*,
@@ -22,9 +23,9 @@ if ($method === 'GET' && $action === 'fetch') {
         JOIN users ue ON ue.id = ir.entered_by
         LEFT JOIN users uc ON uc.id = ir.controlled_by
         LEFT JOIN part_master pm ON pm.id = ir.part_master_id
-        WHERE ir.label_id = ?
+        WHERE ir.inventory_id = ? AND ir.label_id = ?
     ");
-    $st->execute([$label_id]);
+    $st->execute([$inventory_id, $label_id]);
     $record = $st->fetch();
     if (!$record) json_err("Label $label_id not found or not entered yet.", 404);
 
@@ -38,11 +39,12 @@ if ($method === 'GET' && $action === 'fetch') {
 // ── POST /api/control.php?action=validate ─────────────────────────────────────
 if ($method === 'POST' && $action === 'validate') {
     $d = body();
+    $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($d['label_id'] ?? ''));
-    if (!$label_id) json_err('Label ID required.');
+    if (!$label_id || !$inventory_id) json_err('Inventory and Label ID are required.');
 
-    $st = db()->prepare("SELECT * FROM inventory_records WHERE label_id=?");
-    $st->execute([$label_id]);
+    $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
+    $st->execute([$inventory_id, $label_id]);
     $rec = $st->fetch();
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['controlled']) json_err('Already controlled.', 409);
@@ -66,6 +68,7 @@ if ($method === 'POST' && $action === 'validate') {
 // ── POST /api/control.php?action=edit_validate ───────────────────────────────
 if ($method === 'POST' && $action === 'edit_validate') {
     $d        = body();
+    $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($d['label_id'] ?? ''));
     $pn_id    = ($d['part_master_id'] ?? null) ? (int)$d['part_master_id'] : null;
     $pn       = trim($d['part_number'] ?? '');
@@ -73,13 +76,13 @@ if ($method === 'POST' && $action === 'edit_validate') {
     $unit     = trim($d['unit'] ?? '');
     $obs      = trim($d['observation'] ?? '');
 
-    if (!$label_id || !$pn || $qty === '' || !$unit)
+    if (!$inventory_id || !$label_id || !$pn || $qty === '' || !$unit)
         json_err('Missing fields.');
     if (!is_numeric($qty) || $qty < 0)
         json_err('Invalid quantity.');
 
-    $st = db()->prepare("SELECT * FROM inventory_records WHERE label_id=?");
-    $st->execute([$label_id]);
+    $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
+    $st->execute([$inventory_id, $label_id]);
     $rec = $st->fetch();
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['controlled']) json_err('Already controlled.', 409);

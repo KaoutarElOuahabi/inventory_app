@@ -190,6 +190,8 @@ main { max-width: 900px; margin: 0 auto; padding: 20px 16px 80px; }
   min-height: 18px;
   color: var(--c-sub);
 }
+.entry-inventory { color: var(--c-sub); font-size: 13px; margin-bottom: 10px; }
+.entry-inventory b { color: var(--c-primary); }
 
 /* ── ENTRY RECORDS ────────────────────────────────────────────── */
 .entry-records { background: var(--c-surface); border: 1px solid var(--c-border);

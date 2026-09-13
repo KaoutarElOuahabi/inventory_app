@@ -19,6 +19,11 @@ if ($user['role'] === 'admin') {
 if (!$areas) {
     header('Location: /index.php?err=no_entry_permission'); exit;
 }
+$inventories = db()->query("SELECT * FROM inventories WHERE status='active' ORDER BY id DESC")->fetchAll();
+if (!$inventories) {
+  header('Location: /index.php?err=no_active_inventory'); exit;
+}
+$active_inventory = $inventories[0];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -35,6 +40,8 @@ if (!$areas) {
 
   <!-- ── TOP: SCAN ZONE ─────────────────────────────────────── -->
   <div class="scan-zone">
+    <div class="entry-inventory">Inventory: <b><?= htmlspecialchars($active_inventory['name']) ?></b></div>
+    <input type="hidden" id="inventory-id" value="<?= $active_inventory['id'] ?>">
     <div class="scan-zone-title">SCAN OR ENTER LABEL ID</div>
     <div class="scan-row">
       <input type="text" id="label-scan" class="scan-input"

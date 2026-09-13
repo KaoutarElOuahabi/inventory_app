@@ -4,9 +4,12 @@ start_session();
 require_admin();
 
 $type = $_GET['type'] ?? '';
+$inventory_id = (int)($_GET['inventory_id'] ?? 0);
+if (!$inventory_id) $inventory_id = (int)(db()->query("SELECT id FROM inventories WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn() ?: 0);
+$inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
 
 if ($type === 'records') {
-    $rows = db()->query("
+    $st = db()->prepare("
         SELECT ir.label_id, a.area_name, ir.part_number, pm.description,
                ir.quantity, ir.unit, ir.observation,
                ue.name AS entered_by, ir.entered_at,
@@ -17,8 +20,11 @@ if ($type === 'records') {
         JOIN users ue  ON ue.id=ir.entered_by
         LEFT JOIN users uc      ON uc.id=ir.controlled_by
         LEFT JOIN part_master pm ON pm.id=ir.part_master_id
+        WHERE ir.inventory_id=?
         ORDER BY a.area_name, ir.label_id
-    ")->fetchAll();
+      ");
+      $st->execute([$inventory_id]);
+      $rows = $st->fetchAll();
 
     header('Content-Type: text/csv');
     header('Content-Disposition: attachment; filename="inventory_'.date('Ymd_His').'.csv"');
@@ -64,12 +70,15 @@ if ($type === 'audit') {
 <?php include __DIR__.'/../assets/inc/header.php'; ?>
 <main class="admin-main">
   <div class="page-title">Export Data</div>
+  <form method="GET" class="filter-bar"><label>Inventory</label><select name="inventory_id" class="filter-select" onchange="this.form.submit()">
+    <?php foreach ($inventories as $i): ?><option value="<?= $i['id'] ?>" <?= $inventory_id===$i['id']?'selected':'' ?>><?= htmlspecialchars($i['name']) ?> (<?= $i['status'] ?>)</option><?php endforeach; ?>
+  </select></form>
   <div class="export-grid">
     <div class="export-card">
       <div class="export-icon">📊</div>
       <div class="export-title">Inventory Records</div>
       <div class="export-desc">All entered and controlled records with details.</div>
-      <a href="?type=records" class="btn btn-primary">Download CSV</a>
+      <a href="?type=records&inventory_id=<?= $inventory_id ?>" class="btn btn-primary">Download CSV</a>
     </div>
     <div class="export-card">
       <div class="export-icon">🔍</div>

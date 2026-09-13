@@ -18,6 +18,7 @@ $curr_user    = $curr_user ?? current_user();
       <?php endif; ?>
       <?php if ($curr_user['role'] === 'admin'): ?>
         <a href="/admin/dashboard.php" <?= $in_admin ? 'style="color:#fff;font-weight:700"':'' ?>>Admin</a>
+        <a href="/admin/inventories.php">Inventories</a>
       <?php endif; ?>
     <?php endif; ?>
   </nav>

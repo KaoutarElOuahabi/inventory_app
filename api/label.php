@@ -8,6 +8,7 @@ $action = $_GET['action'] ?? '';
 
 // ── GET /api/label.php?action=list ───────────────────────────────────────────
 if ($method === 'GET' && $action === 'list') {
+    $inventory_id = (int)($_GET['inventory_id'] ?? 0);
     $sql = "SELECT ir.*, a.area_name, u.name AS entered_by_name
             FROM inventory_records ir
             JOIN areas a ON a.id=ir.area_id
@@ -18,6 +19,10 @@ if ($method === 'GET' && $action === 'list') {
                   ON uap.area_id=ir.area_id AND uap.user_id=? AND uap.can_data_entry=1";
         $params[] = $user['id'];
     }
+    if ($inventory_id) {
+        $sql .= " WHERE ir.inventory_id=?";
+        array_unshift($params, $inventory_id);
+    }
     $sql .= " ORDER BY ir.updated_at DESC, ir.id DESC LIMIT 200";
     $st = db()->prepare($sql);
     $st->execute($params);
@@ -26,19 +31,24 @@ if ($method === 'GET' && $action === 'list') {
 
 // ── GET /api/label.php?action=check&id=A001 ──────────────────────────────────
 if ($method === 'GET' && $action === 'check') {
+    $inventory_id = (int)($_GET['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($_GET['id'] ?? ''));
-    if (!$label_id) json_err('Label ID required');
+    if (!$label_id || !$inventory_id) json_err('Inventory and Label ID are required');
 
     // Does the label exist in the pre-generated list?
     $st = db()->prepare(
         "SELECT il.*, a.area_code, a.area_name
          FROM inventory_labels il
          JOIN areas a ON a.id=il.area_id
-         WHERE il.label_id=?"
+            WHERE il.inventory_id=? AND il.label_id=?"
     );
-    $st->execute([$label_id]);
+        $st->execute([$inventory_id, $label_id]);
     $label = $st->fetch();
     if (!$label) json_err("Label $label_id is not in the inventory list.", 404);
+
+        $active = db()->prepare("SELECT name FROM inventories WHERE id=? AND status='active'");
+        $active->execute([$inventory_id]);
+        if (!$active->fetch()) json_err('This inventory is not active.', 409);
 
     // Check user permission for this area
     if ($user['role'] !== 'admin' && !user_can($user['id'], $label['area_id'], 'can_data_entry')) {
@@ -50,9 +60,9 @@ if ($method === 'GET' && $action === 'check') {
         "SELECT ir.*, u.name AS entered_by_name
          FROM inventory_records ir
          JOIN users u ON u.id=ir.entered_by
-         WHERE ir.label_id=?"
+            WHERE ir.inventory_id=? AND ir.label_id=?"
     );
-    $st2->execute([$label_id]);
+        $st2->execute([$inventory_id, $label_id]);
     $record = $st2->fetch();
 
     json_ok([
@@ -65,6 +75,7 @@ if ($method === 'GET' && $action === 'check') {
 // ── POST /api/label.php?action=submit ────────────────────────────────────────
 if ($method === 'POST' && $action === 'submit') {
     $d = body();
+    $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id  = strtoupper(trim($d['label_id'] ?? ''));
     $area_id   = (int)($d['area_id'] ?? 0);
     $pn_id     = ($d['part_master_id'] ?? null) ? (int)$d['part_master_id'] : null;
@@ -73,7 +84,7 @@ if ($method === 'POST' && $action === 'submit') {
     $unit      = trim($d['unit'] ?? '');
     $obs       = trim($d['observation'] ?? '');
 
-    if (!$label_id || !$area_id || !$pn || $qty === '' || !$unit)
+    if (!$inventory_id || !$label_id || !$area_id || !$pn || $qty === '' || !$unit)
         json_err('Missing required fields.');
     if (!is_numeric($qty) || $qty < 0)
         json_err('Invalid quantity.');
@@ -82,18 +93,25 @@ if ($method === 'POST' && $action === 'submit') {
     if ($user['role'] !== 'admin' && !user_can($user['id'], $area_id, 'can_data_entry'))
         json_err('No permission for this area.', 403);
 
+    $st = db()->prepare("SELECT id FROM inventory_labels WHERE inventory_id=? AND label_id=? AND area_id=?");
+    $st->execute([$inventory_id, $label_id, $area_id]);
+    if (!$st->fetch()) json_err('Label does not belong to this inventory and area.', 400);
+    $st = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
+    $st->execute([$inventory_id]);
+    if (!$st->fetch()) json_err('This inventory is not active.', 409);
+
     // Duplicate check
-    $st = db()->prepare("SELECT id FROM inventory_records WHERE label_id=?");
-    $st->execute([$label_id]);
+    $st = db()->prepare("SELECT id FROM inventory_records WHERE inventory_id=? AND label_id=?");
+    $st->execute([$inventory_id, $label_id]);
     if ($st->fetch()) json_err("Label $label_id already entered.", 409);
 
     // Insert
     $ins = db()->prepare("
         INSERT INTO inventory_records
-        (label_id,area_id,part_master_id,part_number,quantity,unit,observation,entered_by,status)
-        VALUES (?,?,?,?,?,?,?,?,'waiting_control')
+        (inventory_id,label_id,area_id,part_master_id,part_number,quantity,unit,observation,entered_by,status)
+        VALUES (?,?,?,?,?,?,?,?,?,'waiting_control')
     ");
-    $ins->execute([$label_id,$area_id,$pn_id,$pn,(float)$qty,$unit,$obs ?: null,$user['id']]);
+    $ins->execute([$inventory_id,$label_id,$area_id,$pn_id,$pn,(float)$qty,$unit,$obs ?: null,$user['id']]);
     $rec_id = db()->lastInsertId();
 
     audit($user['id'], 'DATA_ENTRY', $rec_id, $label_id);
@@ -104,6 +122,7 @@ if ($method === 'POST' && $action === 'submit') {
 // ── POST /api/label.php?action=update ───────────────────────────────────────
 if ($method === 'POST' && $action === 'update') {
     $d         = body();
+    $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id  = strtoupper(trim($d['label_id'] ?? ''));
     $pn_id     = ($d['part_master_id'] ?? null) ? (int)$d['part_master_id'] : null;
     $pn        = trim($d['part_number'] ?? '');
@@ -111,13 +130,13 @@ if ($method === 'POST' && $action === 'update') {
     $unit      = trim($d['unit'] ?? '');
     $obs       = trim($d['observation'] ?? '');
 
-    if (!$label_id || !$pn || $qty === '' || !$unit)
+    if (!$inventory_id || !$label_id || !$pn || $qty === '' || !$unit)
         json_err('Missing required fields.');
     if (!is_numeric($qty) || $qty < 0)
         json_err('Invalid quantity.');
 
-    $st = db()->prepare("SELECT * FROM inventory_records WHERE label_id=?");
-    $st->execute([$label_id]);
+    $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
+    $st->execute([$inventory_id, $label_id]);
     $rec = $st->fetch();
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['status'] !== 'waiting_control' || $rec['controlled'])
@@ -151,11 +170,12 @@ if ($method === 'POST' && $action === 'update') {
 // ── POST /api/label.php?action=delete ───────────────────────────────────────
 if ($method === 'POST' && $action === 'delete') {
     $d = body();
+    $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($d['label_id'] ?? ''));
-    if (!$label_id) json_err('Label ID required.');
+    if (!$inventory_id || !$label_id) json_err('Inventory and Label ID are required.');
 
-    $st = db()->prepare("SELECT * FROM inventory_records WHERE label_id=?");
-    $st->execute([$label_id]);
+    $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
+    $st->execute([$inventory_id, $label_id]);
     $rec = $st->fetch();
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['status'] !== 'waiting_control' || $rec['controlled'])

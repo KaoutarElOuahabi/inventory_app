@@ -70,13 +70,32 @@ CREATE TABLE part_master (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
+-- INVENTORIES / CYCLE COUNTS
+-- ------------------------------------------------------------
+CREATE TABLE inventories (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(120) NOT NULL,
+    inventory_type ENUM('physical','cycle_count') NOT NULL DEFAULT 'physical',
+    status      ENUM('draft','active','closed') NOT NULL DEFAULT 'draft',
+    starts_at   DATE NULL,
+    ends_at     DATE NULL,
+    created_by  INT NOT NULL,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+    closed_at   DATETIME NULL,
+    FOREIGN KEY (created_by) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
 -- INVENTORY LABELS (pre-generated list per area)
 -- ------------------------------------------------------------
 CREATE TABLE inventory_labels (
     id          INT AUTO_INCREMENT PRIMARY KEY,
-    label_id    VARCHAR(20) NOT NULL UNIQUE,
+    inventory_id INT NOT NULL,
+    label_id    VARCHAR(20) NOT NULL,
     area_id     INT NOT NULL,
-    FOREIGN KEY (area_id) REFERENCES areas(id)
+    FOREIGN KEY (inventory_id) REFERENCES inventories(id),
+    FOREIGN KEY (area_id) REFERENCES areas(id),
+    UNIQUE KEY uq_inventory_label (inventory_id, label_id)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
@@ -84,7 +103,8 @@ CREATE TABLE inventory_labels (
 -- ------------------------------------------------------------
 CREATE TABLE inventory_records (
     id                      INT AUTO_INCREMENT PRIMARY KEY,
-    label_id                VARCHAR(20) NOT NULL UNIQUE,
+    inventory_id            INT NOT NULL,
+    label_id                VARCHAR(20) NOT NULL,
     area_id                 INT NOT NULL,
     part_master_id          INT NULL,
     part_number             VARCHAR(50) NOT NULL,
@@ -101,9 +121,11 @@ CREATE TABLE inventory_records (
     created_at              DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at              DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (area_id)        REFERENCES areas(id),
+    FOREIGN KEY (inventory_id)   REFERENCES inventories(id),
     FOREIGN KEY (part_master_id) REFERENCES part_master(id) ON DELETE SET NULL,
     FOREIGN KEY (entered_by)     REFERENCES users(id),
     FOREIGN KEY (controlled_by)  REFERENCES users(id)
+    ,UNIQUE KEY uq_inventory_record_label (inventory_id, label_id)
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------

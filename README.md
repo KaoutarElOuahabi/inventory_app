@@ -16,6 +16,10 @@ CREATE DATABASE suprajit_inventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode
 
 Run `db/schema.sql` to create all tables.
 
+For an existing database, run `db/migrate_inventories.sql` once before deploying
+the multi-inventory version. It creates a legacy inventory and attaches all
+existing labels and records to it, preserving history.
+
 ---
 
 ## 2. Configure
@@ -46,6 +50,17 @@ Copy `List.xlsx` to `db/` folder, then run:
 ```bash
 php db/import_labels.php
 ```
+
+The import uses the active inventory. To choose a specific inventory, pass its
+database ID: `php db/import_labels.php 2`.
+
+## Inventory Cycles
+
+Admins use **Inventories** to create a physical inventory or cycle count, activate
+one cycle, and close it when finished. Use **Label Ranges** from that inventory to
+generate labels. Data Entry and Control automatically work against the active
+inventory, while Dashboard, Records, and Export can be filtered by historical
+inventory cycles.
 
 ---
 

@@ -12,6 +12,7 @@
   const successMsg  = document.getElementById('success-msg');
   const dupModal    = document.getElementById('dup-modal');
   const dupDetail   = document.getElementById('dup-detail');
+  const inventoryId = document.getElementById('inventory-id').value;
 
   // State
   let currentArea = null;
@@ -28,7 +29,7 @@
   async function lookupLabel(id) {
     if (!id) return;
     feedback.textContent = 'Looking up…';
-    const res = await API.get(`/api/label.php?action=check&id=${encodeURIComponent(id)}`);
+    const res = await API.get(`/api/label.php?action=check&inventory_id=${inventoryId}&id=${encodeURIComponent(id)}`);
 
     if (!res.ok) {
       feedback.textContent = '⚠️ ' + res.msg;
@@ -107,6 +108,7 @@
 
     const data = {
       label_id:      document.getElementById('f-label-id').value,
+      inventory_id:  inventoryId,
       area_id:       document.getElementById('f-area-id').value,
       part_master_id:document.getElementById('f-pn-id').value,
       part_number:   document.getElementById('f-pn-number').value,
@@ -176,7 +178,7 @@
   async function loadRecords() {
     const status = document.getElementById('entry-records-status');
     const body = document.getElementById('entry-records-body');
-    const res = await API.get('/api/label.php?action=list');
+    const res = await API.get(`/api/label.php?action=list&inventory_id=${inventoryId}`);
     if (!res.ok) { status.textContent = res.msg; return; }
     status.textContent = res.data.length ? `${res.data.length} recent entries shown` : 'No entries yet.';
     body.innerHTML = res.data.map(r => {
@@ -225,14 +227,17 @@
   document.getElementById('entry-records-body').addEventListener('click', async e => {
     const edit = e.target.closest('.js-edit-record');
     if (edit) {
-      const res = await API.get(`/api/label.php?action=check&id=${encodeURIComponent(edit.dataset.label)}`);
+      const res = await API.get(`/api/label.php?action=check&inventory_id=${inventoryId}&id=${encodeURIComponent(edit.dataset.label)}`);
       if (res.ok && res.data.record) openEditRecord({ ...res.data.record, area_name: res.data.label.area_name });
       else alert(res.msg || 'Unable to load record.');
       return;
     }
     const del = e.target.closest('.js-delete-record');
     if (del && confirm(`Delete entry ${del.dataset.label}? This cannot be undone.`)) {
-      const res = await API.post('/api/label.php?action=delete', { label_id: del.dataset.label });
+      const res = await API.post('/api/label.php?action=delete', {
+        inventory_id: inventoryId,
+        label_id: del.dataset.label
+      });
       if (!res.ok) alert(res.msg); else loadRecords();
     }
   });

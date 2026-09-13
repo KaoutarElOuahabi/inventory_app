@@ -13,6 +13,7 @@
   const ctrlActions  = document.getElementById('ctrl-actions');
   const alreadyDone  = document.getElementById('ctrl-already-done');
   const editError    = document.getElementById('ctrl-edit-error');
+  const inventoryId  = document.getElementById('inventory-id').value;
 
   let currentRecord  = null;
 
@@ -28,7 +29,7 @@
     notFound.classList.add('hidden');
     successDiv.classList.add('hidden');
 
-    const res = await API.get(`/api/control.php?action=fetch&id=${encodeURIComponent(id)}`);
+    const res = await API.get(`/api/control.php?action=fetch&inventory_id=${inventoryId}&id=${encodeURIComponent(id)}`);
 
     if (!res.ok) {
       feedback.textContent = '';
@@ -93,6 +94,7 @@
     btn.disabled = true; btn.textContent = 'Validating…';
 
     const res = await API.post('/api/control.php?action=validate', {
+      inventory_id: inventoryId,
       label_id: currentRecord.label_id
     });
 
@@ -155,6 +157,7 @@
     btn.disabled = true; btn.textContent = 'Saving…';
 
     const res = await API.post('/api/control.php?action=edit_validate', {
+      inventory_id:    inventoryId,
       label_id:       currentRecord.label_id,
       part_master_id: document.getElementById('e-pn-id').value,
       part_number:    pn,
