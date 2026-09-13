@@ -12,13 +12,13 @@ $curr_user    = $curr_user ?? current_user();
 
   <nav class="header-nav">
     <?php if ($curr_user): ?>
-      <?php if ($curr_user['role'] === 'admin' || true): // entry link shown based on perms ?>
-        <a href="/entry/index.php"   <?= $in_entry   ? 'style="color:#fff;font-weight:700"':'' ?>>Entry</a>
-        <a href="/control/index.php" <?= $in_control ? 'style="color:#fff;font-weight:700"':'' ?>>Control</a>
-      <?php endif; ?>
       <?php if ($curr_user['role'] === 'admin'): ?>
         <a href="/admin/dashboard.php" <?= basename($_SERVER['PHP_SELF']) === 'dashboard.php' ? 'style="color:#fff;font-weight:700"':'' ?>>Dashboard</a>
         <a href="/admin/inventories.php">Inventories</a>
+      <?php endif; ?>
+      <?php if ($curr_user['role'] === 'admin' || true): // entry link shown based on perms ?>
+        <a href="/entry/index.php"   <?= $in_entry   ? 'style="color:#fff;font-weight:700"':'' ?>>Entry</a>
+        <a href="/control/index.php" <?= $in_control ? 'style="color:#fff;font-weight:700"':'' ?>>Control</a>
       <?php endif; ?>
     <?php endif; ?>
   </nav>
