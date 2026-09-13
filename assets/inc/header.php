@@ -17,7 +17,7 @@ $curr_user    = $curr_user ?? current_user();
         <a href="/control/index.php" <?= $in_control ? 'style="color:#fff;font-weight:700"':'' ?>>Control</a>
       <?php endif; ?>
       <?php if ($curr_user['role'] === 'admin'): ?>
-        <a href="/admin/dashboard.php" <?= $in_admin ? 'style="color:#fff;font-weight:700"':'' ?>>Admin</a>
+        <a href="/admin/dashboard.php" <?= basename($_SERVER['PHP_SELF']) === 'dashboard.php' ? 'style="color:#fff;font-weight:700"':'' ?>>Dashboard</a>
         <a href="/admin/inventories.php">Inventories</a>
       <?php endif; ?>
     <?php endif; ?>
