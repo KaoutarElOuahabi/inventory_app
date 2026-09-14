@@ -38,6 +38,7 @@ if ($method === 'GET' && $action === 'fetch') {
 
 // ── POST /api/control.php?action=validate ─────────────────────────────────────
 if ($method === 'POST' && $action === 'validate') {
+    verify_csrf_request();
     $d = body();
     $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($d['label_id'] ?? ''));
@@ -48,6 +49,9 @@ if ($method === 'POST' && $action === 'validate') {
     $rec = $st->fetch();
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['controlled']) json_err('Already controlled.', 409);
+    $active = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
+    $active->execute([$inventory_id]);
+    if (!$active->fetch()) json_err('This inventory is not active.', 409);
 
     // Permission
     if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_control'))
@@ -58,8 +62,8 @@ if ($method === 'POST' && $action === 'validate') {
         UPDATE inventory_records
         SET controlled=1, controlled_by=?, controlled_at=NOW(),
             status='controlled', updated_at=NOW()
-        WHERE label_id=?
-    ")->execute([$user['id'], $label_id]);
+        WHERE inventory_id=? AND label_id=?
+    ")->execute([$user['id'], $inventory_id, $label_id]);
 
     audit($user['id'], 'CONTROL_VALIDATE', $rec['id'], $label_id);
     json_ok(null, "Label $label_id successfully controlled.");
@@ -67,6 +71,7 @@ if ($method === 'POST' && $action === 'validate') {
 
 // ── POST /api/control.php?action=edit_validate ───────────────────────────────
 if ($method === 'POST' && $action === 'edit_validate') {
+    verify_csrf_request();
     $d        = body();
     $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($d['label_id'] ?? ''));
@@ -78,17 +83,23 @@ if ($method === 'POST' && $action === 'edit_validate') {
 
     if (!$inventory_id || !$label_id || !$pn || $qty === '' || !$unit)
         json_err('Missing fields.');
-    if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $qty))
-        json_err('Invalid quantity.');
+    if (!valid_quantity($qty, true)) json_err('Invalid quantity.');
 
     $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
     $st->execute([$inventory_id, $label_id]);
     $rec = $st->fetch();
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['controlled']) json_err('Already controlled.', 409);
+    $active = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
+    $active->execute([$inventory_id]);
+    if (!$active->fetch()) json_err('This inventory is not active.', 409);
 
     if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_control'))
         json_err('No permission.', 403);
+
+    $part = active_part($pn_id ?? 0, $pn, $unit);
+    if (!$part) json_err('Invalid or inactive part number selection.', 422);
+    if (!valid_quantity($qty, (bool)$part['allow_decimal'])) json_err('Quantity does not match the part number rules.', 422);
 
     // Detect and log changes
     $changes = [];
@@ -104,6 +115,10 @@ if ($method === 'POST' && $action === 'edit_validate') {
         audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'observation',$rec['observation'],$obs);
         $changes[] = 'Observation';
     }
+    if (($rec['unit'] ?? '') !== $unit) {
+        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'unit',$rec['unit'],$unit);
+        $changes[] = 'Unit';
+    }
 
     $corrected = count($changes) > 0 ? 1 : 0;
     $status    = $corrected ? 'controlled_corrected' : 'controlled';
@@ -113,9 +128,9 @@ if ($method === 'POST' && $action === 'edit_validate') {
         SET part_master_id=?, part_number=?, quantity=?, unit=?, observation=?,
             controlled=1, controlled_by=?, controlled_at=NOW(),
             corrected_during_control=?, status=?, updated_at=NOW()
-        WHERE label_id=?
+        WHERE inventory_id=? AND label_id=?
     ")->execute([$pn_id,$pn,(float)$qty,$unit,$obs ?: null,
-                 $user['id'],$corrected,$status,$label_id]);
+                 $user['id'],$corrected,$status,$inventory_id,$label_id]);
 
     audit($user['id'], 'CONTROL_VALIDATE', $rec['id'], $label_id);
     $msg = $corrected

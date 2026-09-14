@@ -37,9 +37,8 @@ CREATE TABLE users (
     last_login  DATETIME NULL
 ) ENGINE=InnoDB;
 
--- Default admin (password: Admin@1234)
-INSERT INTO users (name, login, password, role) VALUES
-('Administrator','admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin');
+-- Create the first administrator during deployment with a unique password.
+-- Generate a hash with: php -r "echo password_hash('CHOOSE-A-UNIQUE-PASSWORD', PASSWORD_DEFAULT), PHP_EOL;"
 
 -- ------------------------------------------------------------
 -- USER AREA PERMISSIONS

@@ -5,9 +5,13 @@ if (current_user()) { header('Location: /index.php'); exit; }
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  verify_csrf_request();
+  $attempts = $_SESSION['login_attempts'] ?? ['count' => 0, 'started' => time()];
+  if (time() - $attempts['started'] > 60) $attempts = ['count' => 0, 'started' => time()];
+  if ($attempts['count'] >= 5) $error = 'Too many failed attempts. Please wait one minute.';
     $login = trim($_POST['login'] ?? '');
     $pass  = $_POST['password'] ?? '';
-    if ($login && $pass) {
+  if (!$error && $login && $pass) {
         $st = db()->prepare("SELECT * FROM users WHERE login=? AND active=1");
         $st->execute([$login]);
         $u = $st->fetch();
@@ -19,7 +23,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: '.($u['role'] === 'admin' ? '/admin/dashboard.php' : '/index.php')); exit;
         }
     }
-    $error = 'Invalid username or password.';
+    if (!$error) {
+      $attempts['count']++;
+      $_SESSION['login_attempts'] = $attempts;
+      $error = 'Invalid username or password.';
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -45,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <?php endif; ?>
 
   <form method="POST" class="login-form" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
     <div class="field">
       <label>Username</label>
       <input type="text" name="login" autofocus required

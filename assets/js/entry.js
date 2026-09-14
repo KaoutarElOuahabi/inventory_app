@@ -48,13 +48,13 @@
       const r = res.data.record;
       duplicateRecord = { ...r, area_name: res.data.label.area_name };
       dupDetail.innerHTML = `
-        <b>Label:</b> ${r.label_id}<br>
-        <b>Area:</b> ${res.data.label.area_name}<br>
-        <b>PN:</b> ${r.part_number}<br>
-        <b>Qty:</b> ${formatQuantity(r.quantity)} ${r.unit}<br>
-        <b>Entered by:</b> ${r.entered_by_name}<br>
-        <b>At:</b> ${r.entered_at}<br>
-        <b>Status:</b> ${r.status.replace(/_/g,' ').toUpperCase()}
+        <b>Label:</b> ${escapeHtml(r.label_id)}<br>
+        <b>Area:</b> ${escapeHtml(res.data.label.area_name)}<br>
+        <b>PN:</b> ${escapeHtml(r.part_number)}<br>
+        <b>Qty:</b> ${escapeHtml(formatQuantity(r.quantity))} ${escapeHtml(r.unit)}<br>
+        <b>Entered by:</b> ${escapeHtml(r.entered_by_name)}<br>
+        <b>At:</b> ${escapeHtml(r.entered_at)}<br>
+        <b>Status:</b> ${escapeHtml(r.status.replace(/_/g,' ').toUpperCase())}
       `;
       dupModal.classList.remove('hidden');
       return;
@@ -185,7 +185,7 @@
   async function loadRecords() {
     const status = document.getElementById('entry-records-status');
     const body = document.getElementById('entry-records-body');
-    const res = await API.get('/api/label.php?action=list');
+    const res = await API.get(`/api/label.php?action=list&inventory_id=${encodeURIComponent(inventoryId)}`);
     if (!res.ok) { status.textContent = res.msg; return; }
     status.textContent = res.data.length ? `${res.data.length} recent entries shown` : 'No entries yet.';
     body.innerHTML = res.data.map(r => {

@@ -19,6 +19,8 @@ if ($method === 'GET' && $action === 'list') {
                   ON uap.area_id=ir.area_id AND uap.user_id=? AND uap.can_data_entry=1";
         $params[] = $user['id'];
     }
+    $sql .= " WHERE ir.inventory_id=?";
+    $params[] = $inventory_id;
     $sql .= " ORDER BY ir.updated_at DESC, ir.id DESC LIMIT 200";
     $st = db()->prepare($sql);
     $st->execute($params);
@@ -35,7 +37,8 @@ if ($method === 'GET' && $action === 'check') {
     $st = db()->prepare(
         "SELECT il.*, a.area_code, a.area_name
          FROM inventory_labels il
-         JOIN areas a ON a.id=il.area_id
+            JOIN areas a ON a.id=il.area_id
+            JOIN inventories i ON i.id=il.inventory_id AND i.status='active'
             WHERE il.inventory_id=? AND il.label_id=?"
     );
         $st->execute([$inventory_id, $label_id]);
@@ -67,6 +70,7 @@ if ($method === 'GET' && $action === 'check') {
 
 // ── POST /api/label.php?action=submit ────────────────────────────────────────
 if ($method === 'POST' && $action === 'submit') {
+    verify_csrf_request();
     $d = body();
     $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id  = strtoupper(trim($d['label_id'] ?? ''));
@@ -79,8 +83,7 @@ if ($method === 'POST' && $action === 'submit') {
 
     if (!$inventory_id || !$label_id || !$area_id || !$pn || $qty === '' || !$unit)
         json_err('Missing required fields.');
-    if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $qty))
-        json_err('Invalid quantity.');
+    if (!valid_quantity($qty, true)) json_err('Invalid quantity.');
 
     // Permission check
     if ($user['role'] !== 'admin' && !user_can($user['id'], $area_id, 'can_data_entry'))
@@ -89,9 +92,13 @@ if ($method === 'POST' && $action === 'submit') {
     $st = db()->prepare("SELECT id FROM inventory_labels WHERE inventory_id=? AND label_id=? AND area_id=?");
     $st->execute([$inventory_id, $label_id, $area_id]);
     if (!$st->fetch()) json_err('Label does not belong to this inventory and area.', 400);
-    $st = db()->prepare("SELECT id FROM inventories WHERE id=?");
+    $st = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
     $st->execute([$inventory_id]);
     if (!$st->fetch()) json_err('This inventory is not active.', 409);
+
+    $part = active_part($pn_id ?? 0, $pn, $unit);
+    if (!$part) json_err('Invalid or inactive part number selection.', 422);
+    if (!valid_quantity($qty, (bool)$part['allow_decimal'])) json_err('Quantity does not match the part number rules.', 422);
 
     // Duplicate check
     $st = db()->prepare("SELECT id FROM inventory_records WHERE inventory_id=? AND label_id=?");
@@ -114,6 +121,7 @@ if ($method === 'POST' && $action === 'submit') {
 
 // ── POST /api/label.php?action=update ───────────────────────────────────────
 if ($method === 'POST' && $action === 'update') {
+    verify_csrf_request();
     $d         = body();
     $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id  = strtoupper(trim($d['label_id'] ?? ''));
@@ -125,8 +133,7 @@ if ($method === 'POST' && $action === 'update') {
 
     if (!$inventory_id || !$label_id || !$pn || $qty === '' || !$unit)
         json_err('Missing required fields.');
-    if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $qty))
-        json_err('Invalid quantity.');
+    if (!valid_quantity($qty, true)) json_err('Invalid quantity.');
 
     $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
     $st->execute([$inventory_id, $label_id]);
@@ -134,8 +141,15 @@ if ($method === 'POST' && $action === 'update') {
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['status'] !== 'waiting_control' || $rec['controlled'])
         json_err('This record is already controlled and cannot be edited here.', 409);
+    $active = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
+    $active->execute([$inventory_id]);
+    if (!$active->fetch()) json_err('This inventory is not active.', 409);
     if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_data_entry'))
         json_err('No permission for this area.', 403);
+
+    $part = active_part($pn_id ?? 0, $pn, $unit);
+    if (!$part) json_err('Invalid or inactive part number selection.', 422);
+    if (!valid_quantity($qty, (bool)$part['allow_decimal'])) json_err('Quantity does not match the part number rules.', 422);
 
     $changes = [];
     if ($rec['part_number'] !== $pn) $changes[] = ['part_number', $rec['part_number'], $pn];
@@ -162,6 +176,7 @@ if ($method === 'POST' && $action === 'update') {
 
 // ── POST /api/label.php?action=delete ───────────────────────────────────────
 if ($method === 'POST' && $action === 'delete') {
+    verify_csrf_request();
     $d = body();
     $inventory_id = (int)($d['inventory_id'] ?? 0);
     $label_id = strtoupper(trim($d['label_id'] ?? ''));
@@ -173,6 +188,9 @@ if ($method === 'POST' && $action === 'delete') {
     if (!$rec) json_err('Record not found.', 404);
     if ($rec['status'] !== 'waiting_control' || $rec['controlled'])
         json_err('This record is already controlled and cannot be deleted here.', 409);
+    $active = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
+    $active->execute([$inventory_id]);
+    if (!$active->fetch()) json_err('This inventory is not active.', 409);
     if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_data_entry'))
         json_err('No permission for this area.', 403);
 

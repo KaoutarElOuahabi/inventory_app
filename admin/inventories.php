@@ -6,6 +6,7 @@ $user = require_admin();
 $msg = $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  verify_csrf_request();
     $act = $_POST['act'] ?? '';
 
     if ($act === 'create') {

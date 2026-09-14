@@ -93,14 +93,20 @@ The Railway database variables are read automatically by `config.php`; local `lo
 
 ---
 
-## 6. Default Login
+## 6. Create the First Administrator
 
-```
-Username: admin
-Password: Admin@1234
+The schema does not create a shared default account. Generate a unique password hash:
+
+```bash
+php -r "echo password_hash('CHOOSE-A-UNIQUE-PASSWORD', PASSWORD_DEFAULT), PHP_EOL;"
 ```
 
-**Change this immediately after first login.**
+Insert the resulting hash into the database:
+
+```sql
+INSERT INTO users (name, login, password, role)
+VALUES ('Administrator', 'admin', 'PASTE_HASH_HERE', 'admin');
+```
 
 ---
 

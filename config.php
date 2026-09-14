@@ -39,9 +39,43 @@ function db(): PDO {
 // ── Session ───────────────────────────────────────────────────────────────────
 function start_session(): void {
     ini_set('session.cookie_httponly', 1);
+    ini_set('session.cookie_secure', (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 1 : 0);
+    ini_set('session.cookie_samesite', 'Lax');
     ini_set('session.use_strict_mode', 1);
     session_name(SESSION_NAME);
     session_start();
+    if (isset($_SESSION['last_activity']) && time() - $_SESSION['last_activity'] > SESSION_LIFETIME) {
+        $_SESSION = [];
+        session_destroy();
+        session_start();
+    }
+    $_SESSION['last_activity'] = time();
+    csrf_token();
+}
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    setcookie('SINV_CSRF', $_SESSION['csrf_token'], [
+        'expires' => 0,
+        'path' => '/',
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => false,
+        'samesite' => 'Lax',
+    ]);
+    return $_SESSION['csrf_token'];
+}
+
+function verify_csrf_request(): void {
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? ($_COOKIE['SINV_CSRF'] ?? ''));
+    if (!$token || !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
+        if (str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) {
+            json_err('Invalid CSRF token.', 403);
+        }
+        http_response_code(403);
+        die('Invalid CSRF token.');
+    }
 }
 
 // ── Auth helpers ──────────────────────────────────────────────────────────────
@@ -103,4 +137,16 @@ function json_err(string $msg, int $code=400): void {
 function body(): array {
     $raw = file_get_contents('php://input');
     return json_decode($raw, true) ?? [];
+}
+
+function active_part(int $part_id, string $part_number, string $unit): ?array {
+    $st = db()->prepare('SELECT * FROM part_master WHERE id=? AND active=1');
+    $st->execute([$part_id]);
+    $part = $st->fetch();
+    if (!$part || $part['part_number'] !== $part_number || $part['unit'] !== $unit) return null;
+    return $part;
+}
+
+function valid_quantity(string $quantity, bool $allow_decimal): bool {
+    return (bool)preg_match($allow_decimal ? '/^\d+(?:\.\d{1,3})?$/' : '/^\d+$/', $quantity);
 }

@@ -8,10 +8,11 @@ const API = {
     return r.json();
   },
   async post(url, data) {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const r = await fetch(url, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
       body: JSON.stringify(data)
     });
     return r.json();
@@ -31,15 +32,22 @@ function initPNSearch({ searchEl, dropdownEl, selectedEl, numEl, descEl, clearEl
     debounce = setTimeout(async () => {
       const res = await API.get(`/api/pn.php?q=${encodeURIComponent(q)}`);
       if (!res.ok || !res.data.length) { dropdownEl.classList.add('hidden'); return; }
-      dropdownEl.innerHTML = res.data.map(p =>
-        `<div class="pn-option" data-id="${p.id}"
-              data-pn="${p.part_number}" data-desc="${p.description||''}"
-              data-unit="${p.unit}" data-decimal="${p.allow_decimal}">
-          <span class="pn-option-num">${p.part_number}</span>
-          <span class="pn-option-desc">${p.description||''}</span>
-          <span class="pn-option-unit">${p.unit}</span>
-        </div>`
-      ).join('');
+      dropdownEl.replaceChildren(...res.data.map(p => {
+        const option = document.createElement('div');
+        option.className = 'pn-option';
+        option.dataset.id = p.id;
+        option.dataset.pn = p.part_number;
+        option.dataset.desc = p.description || '';
+        option.dataset.unit = p.unit;
+        option.dataset.decimal = p.allow_decimal;
+        for (const [className, value] of [['pn-option-num', p.part_number], ['pn-option-desc', p.description || ''], ['pn-option-unit', p.unit]]) {
+          const span = document.createElement('span');
+          span.className = className;
+          span.textContent = value;
+          option.appendChild(span);
+        }
+        return option;
+      }));
       dropdownEl.classList.remove('hidden');
     }, 200);
   });
@@ -125,7 +133,9 @@ function initCamera({ btnEl, modalEl, videoEl, canvasEl, statusEl, closeEl, onSc
         }
       });
     } else {
-      statusEl.textContent = 'BarcodeDetector not supported. Please type manually.';
+      scanning = false;
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      statusEl.textContent = 'Camera barcode scanning is not supported here. Please type the label manually.';
     }
   }
 

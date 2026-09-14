@@ -51,7 +51,7 @@ $actions = db()->query("SELECT DISTINCT action FROM audit_log ORDER BY action")-
     <select name="action" class="filter-select">
       <option value="">All Actions</option>
       <?php foreach ($actions as $a): ?>
-      <option value="<?= $a ?>" <?= $f_action===$a?'selected':'' ?>><?= $a ?></option>
+      <option value="<?= htmlspecialchars($a) ?>" <?= $f_action===$a?'selected':'' ?>><?= htmlspecialchars($a) ?></option>
       <?php endforeach; ?>
     </select>
     <button type="submit" class="btn btn-primary btn-sm">Filter</button>

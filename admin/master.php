@@ -6,6 +6,7 @@ $user = require_admin();
 $msg = $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  verify_csrf_request();
     $act = $_POST['act'] ?? '';
 
     if ($act === 'add') {
@@ -35,8 +36,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // CSV Import
     if ($act === 'import' && isset($_FILES['csv'])) {
+      if ($_FILES['csv']['error'] !== UPLOAD_ERR_OK || $_FILES['csv']['size'] > 5 * 1024 * 1024) {
+        $err = 'Upload failed or file is larger than 5 MB.';
+      } elseif (strtolower(pathinfo($_FILES['csv']['name'], PATHINFO_EXTENSION)) !== 'csv') {
+        $err = 'Only CSV files are accepted.';
+      } else {
         $file = $_FILES['csv']['tmp_name'];
         $f    = fopen($file,'r');
+        if (!$f) {
+          $err = 'Could not read the uploaded file.';
+        } else {
         $hdr  = fgetcsv($f);
         $cnt  = 0; $skip = 0;
         while (($row = fgetcsv($f)) !== false) {
@@ -58,6 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         fclose($f);
         $msg = "$cnt parts imported, $skip skipped.";
+        }
+      }
     }
 }
 

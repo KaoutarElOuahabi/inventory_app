@@ -11,6 +11,7 @@ if (!$selected_inventory_id) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  verify_csrf_request();
     $act = $_POST['act'] ?? '';
 
     if ($act === 'generate') {
