@@ -106,6 +106,7 @@ $parts = $parts->fetchAll();
     <details class="collapsible" style="flex:1;min-width:260px">
       <summary class="collapsible-title">➕ Add Part Number</summary>
       <form method="POST" class="inline-form">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
         <input type="hidden" name="act" value="add">
         <div class="inline-form-fields" style="flex-direction:column;align-items:stretch">
           <input type="text" name="part_number" placeholder="Part Number *" class="form-input" required>
@@ -121,6 +122,7 @@ $parts = $parts->fetchAll();
     <details class="collapsible" style="flex:1;min-width:260px">
       <summary class="collapsible-title">📁 Import from CSV</summary>
       <form method="POST" enctype="multipart/form-data" class="inline-form">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
         <input type="hidden" name="act" value="import">
         <p style="font-size:12px;color:#6B7280;margin-bottom:8px">
           Format: Part Number, Description, Unit (one per row, with header)
@@ -155,6 +157,7 @@ $parts = $parts->fetchAll();
       <td><?= $p['active'] ? '<span class="badge badge--green">Active</span>' : '<span class="badge">Inactive</span>' ?></td>
       <td>
         <form method="POST" style="display:inline">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
           <input type="hidden" name="act" value="toggle">
           <input type="hidden" name="pm_id" value="<?= $p['id'] ?>">
           <button class="btn btn-outline btn-xs"><?= $p['active'] ? 'Disable' : 'Enable' ?></button>

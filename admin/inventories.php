@@ -91,6 +91,7 @@ $inventories = db()->query("SELECT i.*, u.name AS created_by_name,
   <details class="collapsible" open>
     <summary class="collapsible-title">Create New Inventory</summary>
     <form method="POST" class="inline-form">
+      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
       <input type="hidden" name="act" value="create">
       <div class="inventory-create-grid">
         <label class="inventory-field inventory-field--name">Inventory name
@@ -129,8 +130,8 @@ $inventories = db()->query("SELECT i.*, u.name AS created_by_name,
         <td class="td-actions">
           <a href="/admin/labels.php?inventory_id=<?= $i['id'] ?>" class="btn btn-outline btn-xs">Labels</a>
           <?php if ($i['status'] !== 'closed'): ?>
-          <?php if ($i['status'] !== 'active'): ?><form method="POST"><input type="hidden" name="act" value="activate"><input type="hidden" name="inventory_id" value="<?= $i['id'] ?>"><button class="btn btn-outline btn-xs">Activate</button></form><?php endif; ?>
-          <?php if ($i['status'] === 'active'): ?><form method="POST" onsubmit="return confirm('Close this inventory? New entries will stop using it.')"><input type="hidden" name="act" value="close"><input type="hidden" name="inventory_id" value="<?= $i['id'] ?>"><button class="btn btn-danger btn-xs">Close</button></form><?php endif; ?>
+          <?php if ($i['status'] !== 'active'): ?><form method="POST"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>"><input type="hidden" name="act" value="activate"><input type="hidden" name="inventory_id" value="<?= $i['id'] ?>"><button class="btn btn-outline btn-xs">Activate</button></form><?php endif; ?>
+          <?php if ($i['status'] === 'active'): ?><form method="POST" onsubmit="return confirm('Close this inventory? New entries will stop using it.')"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>"><input type="hidden" name="act" value="close"><input type="hidden" name="inventory_id" value="<?= $i['id'] ?>"><button class="btn btn-danger btn-xs">Close</button></form><?php endif; ?>
           <?php endif; ?>
         </td>
       </tr>

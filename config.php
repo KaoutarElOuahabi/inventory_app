@@ -68,7 +68,7 @@ function csrf_token(): string {
 }
 
 function verify_csrf_request(): void {
-    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? ($_COOKIE['SINV_CSRF'] ?? ''));
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? '');
     if (!$token || !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
         if (str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) {
             json_err('Invalid CSRF token.', 403);

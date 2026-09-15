@@ -111,6 +111,7 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
   <details class="collapsible">
     <summary class="collapsible-title">➕ Create New User</summary>
     <form method="POST" class="inline-form">
+      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
       <input type="hidden" name="act" value="create">
       <div class="inline-form-fields">
         <input type="text"     name="name"     placeholder="Full Name"  class="form-input" required>
@@ -146,6 +147,7 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
         <details class="user-edit">
           <summary class="btn btn-outline btn-xs">Edit</summary>
           <form method="POST" class="user-edit-form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
             <input type="hidden" name="act" value="update_user">
             <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
             <input type="text" name="name" value="<?= htmlspecialchars($u['name']) ?>" class="form-input" placeholder="Full name" required>
@@ -155,6 +157,7 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
         </details>
         <?php if ($u['id'] !== $user['id']): ?>
         <form method="POST" style="display:inline">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
           <input type="hidden" name="act" value="toggle">
           <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
           <button class="btn btn-outline btn-xs" type="submit">
@@ -170,6 +173,7 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
         <details class="password-reset">
           <summary class="btn btn-outline btn-xs">Reset password</summary>
           <form method="POST" class="password-reset-form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
             <input type="hidden" name="act" value="reset_password">
             <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
             <input type="password" name="new_password" class="form-input" minlength="8" placeholder="New password" required>
@@ -183,6 +187,7 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
     <tr id="perm-row-<?= $u['id'] ?>" class="perm-row hidden">
       <td colspan="6">
         <form method="POST" class="perm-form">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
           <input type="hidden" name="act" value="set_perm">
           <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
           <div class="perm-title">Permissions for <?= htmlspecialchars($u['name']) ?></div>

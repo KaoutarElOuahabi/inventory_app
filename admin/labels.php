@@ -116,6 +116,7 @@ $total_labels = array_sum(array_column($summary, 'total'));
   <div style="background:#fff;border:2px solid #1B2F6E;border-radius:8px;padding:20px;margin-bottom:24px">
     <div style="font-weight:700;color:#1B2F6E;margin-bottom:16px;font-size:15px">Generate Label Range</div>
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
       <input type="hidden" name="act" value="generate">
       <input type="hidden" name="inventory_id" value="<?= $selected_inventory_id ?>">
       <div class="range-form">
@@ -133,7 +134,7 @@ $total_labels = array_sum(array_column($summary, 'total'));
   <div style="font-weight:700;margin-bottom:12px;font-size:15px">Current Label Ranges</div>
   <div class="table-wrap"><table class="data-table"><thead><tr><th>Area</th><th>Total Labels</th><th>First</th><th>Last</th><th>Entered</th><th>Controlled</th><th>Remaining</th><th>Actions</th></tr></thead><tbody>
   <?php foreach ($summary as $s): $remaining = $s['total'] - $s['entered']; ?>
-    <tr><td><b><?= htmlspecialchars($s['area_name']) ?></b></td><td><?= number_format($s['total']) ?></td><td><span class="label-range"><?= htmlspecialchars($s['first_label']) ?></span></td><td><span class="label-range"><?= htmlspecialchars($s['last_label']) ?></span></td><td><?= $s['entered'] ?></td><td><?= $s['controlled'] ?></td><td><?= $remaining ?></td><td><?php if ($s['entered'] == 0): ?><form method="POST" onsubmit="return confirm('Delete all labels for this area?')"><input type="hidden" name="act" value="delete_area"><input type="hidden" name="inventory_id" value="<?= $selected_inventory_id ?>"><input type="hidden" name="area_id" value="<?= $s['area_id'] ?>"><button class="btn btn-danger btn-xs">Delete</button></form><?php else: ?><span>Locked (has entries)</span><?php endif; ?></td></tr>
+    <tr><td><b><?= htmlspecialchars($s['area_name']) ?></b></td><td><?= number_format($s['total']) ?></td><td><span class="label-range"><?= htmlspecialchars($s['first_label']) ?></span></td><td><span class="label-range"><?= htmlspecialchars($s['last_label']) ?></span></td><td><?= $s['entered'] ?></td><td><?= $s['controlled'] ?></td><td><?= $remaining ?></td><td><?php if ($s['entered'] == 0): ?><form method="POST" onsubmit="return confirm('Delete all labels for this area?')"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>"><input type="hidden" name="act" value="delete_area"><input type="hidden" name="inventory_id" value="<?= $selected_inventory_id ?>"><input type="hidden" name="area_id" value="<?= $s['area_id'] ?>"><button class="btn btn-danger btn-xs">Delete</button></form><?php else: ?><span>Locked (has entries)</span><?php endif; ?></td></tr>
   <?php endforeach; ?>
     <tr style="background:#EEF2FF;font-weight:700"><td>TOTAL</td><td><?= number_format($total_labels) ?></td><td colspan="6"></td></tr>
   </tbody></table></div>
