@@ -50,20 +50,20 @@ function start_session(): void {
         session_start();
     }
     $_SESSION['last_activity'] = time();
-    csrf_token();
-}
-
-function csrf_token(): string {
-    if (empty($_SESSION['csrf_token'])) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    }
-    setcookie('SINV_CSRF', $_SESSION['csrf_token'], [
+    $token = csrf_token();
+    setcookie('SINV_CSRF', $token, [
         'expires' => 0,
         'path' => '/',
         'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => false,
         'samesite' => 'Lax',
     ]);
+}
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
     return $_SESSION['csrf_token'];
 }
 
