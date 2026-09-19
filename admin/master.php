@@ -259,9 +259,20 @@ document.addEventListener('DOMContentLoaded', function () {
   const input = form?.querySelector('input[name="q"]');
   if (!form || !input) return;
 
+  let timer = null;
+
+  const submitSearch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      form.submit();
+    }, 500);
+  };
+
+  input.addEventListener('input', submitSearch);
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
       event.preventDefault();
+      clearTimeout(timer);
       form.submit();
     }
   });
