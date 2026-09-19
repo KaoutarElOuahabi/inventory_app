@@ -208,9 +208,9 @@ $parts = $parts->fetchAll();
   </div>
 
   <!-- Search & table -->
-  <form method="GET" class="filter-bar">
+  <form method="GET" class="filter-bar" id="master-filter-form">
     <input type="text" name="q" placeholder="Search PN or description…"
-           value="<?= htmlspecialchars($q) ?>" class="filter-input">
+           value="<?= htmlspecialchars($q) ?>" class="filter-input" aria-label="Search part numbers and descriptions">
     <button type="submit" class="btn btn-primary btn-sm">Search</button>
     <a href="?q=" class="btn btn-outline btn-sm">Clear</a>
     <span style="font-size:13px;color:#6B7280;margin-left:auto"><?= number_format($total) ?> parts</span>
@@ -253,5 +253,26 @@ $parts = $parts->fetchAll();
   </div>
   <?php endif; ?>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('master-filter-form');
+  const input = form?.querySelector('input[name="q"]');
+  if (!form || !input) return;
+
+  let timer = null;
+  const submitLive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => form.submit(), 250);
+  };
+
+  input.addEventListener('input', submitLive);
+  input.addEventListener('keyup', function (event) {
+    if (event.key === 'Enter') {
+      clearTimeout(timer);
+      form.submit();
+    }
+  });
+});
+</script>
 </body>
 </html>
