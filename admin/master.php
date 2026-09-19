@@ -82,15 +82,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           $replaceExisting = !empty($_POST['replace_existing']);
           if ($replaceExisting) {
-            db()->beginTransaction();
             try {
+              db()->beginTransaction();
               db()->exec('DELETE FROM audit_log WHERE inventory_record_id IS NOT NULL');
               db()->exec('DELETE FROM inventory_records');
               db()->exec('DELETE FROM part_master');
-              db()->exec('ALTER TABLE part_master AUTO_INCREMENT = 1');
               db()->commit();
+
+              db()->exec('ALTER TABLE part_master AUTO_INCREMENT = 1');
             } catch (\Exception $e) {
-              db()->rollBack();
+              if (db()->inTransaction()) {
+                db()->rollBack();
+              }
               throw $e;
             }
           }
