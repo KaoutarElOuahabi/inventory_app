@@ -208,11 +208,11 @@ $parts = $parts->fetchAll();
   </div>
 
   <!-- Search & table -->
-  <form method="GET" class="filter-bar" id="master-filter-form">
+  <form class="filter-bar" id="master-filter-form" action="javascript:void(0)">
     <input type="text" name="q" placeholder="Search PN or description…"
            value="<?= htmlspecialchars($q) ?>" class="filter-input" aria-label="Search part numbers and descriptions">
-    <button type="submit" class="btn btn-primary btn-sm">Search</button>
-    <a href="?q=" class="btn btn-outline btn-sm">Clear</a>
+    <button type="button" class="btn btn-primary btn-sm" id="master-search-btn">Search</button>
+    <button type="button" class="btn btn-outline btn-sm" id="master-clear-btn">Clear</button>
     <span style="font-size:13px;color:#6B7280;margin-left:auto"><?= number_format($total) ?> parts</span>
   </form>
 
@@ -257,21 +257,45 @@ $parts = $parts->fetchAll();
 document.addEventListener('DOMContentLoaded', function () {
   const form = document.getElementById('master-filter-form');
   const input = form?.querySelector('input[name="q"]');
-  if (!form || !input) return;
+  const clearBtn = document.getElementById('master-clear-btn');
+  const searchBtn = document.getElementById('master-search-btn');
+  const rows = Array.from(document.querySelectorAll('tbody tr'));
 
-  let timer = null;
-  const submitLive = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => form.submit(), 250);
+  if (!form || !input || !rows.length) return;
+
+  const filterRows = () => {
+    const term = input.value.trim().toLowerCase();
+    let visible = 0;
+
+    rows.forEach((row) => {
+      const text = row.textContent.toLowerCase();
+      const match = !term || text.includes(term);
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+
+    const countEl = form.querySelector('span');
+    if (countEl) {
+      countEl.textContent = `${visible} parts`;
+    }
   };
 
-  input.addEventListener('input', submitLive);
-  input.addEventListener('keyup', function (event) {
+  input.addEventListener('input', filterRows);
+  searchBtn?.addEventListener('click', filterRows);
+  clearBtn?.addEventListener('click', function () {
+    input.value = '';
+    filterRows();
+    input.focus();
+  });
+
+  input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
-      clearTimeout(timer);
-      form.submit();
+      event.preventDefault();
+      filterRows();
     }
   });
+
+  filterRows();
 });
 </script>
 </body>
