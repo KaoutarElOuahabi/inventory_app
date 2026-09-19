@@ -21,6 +21,10 @@ if ($method === 'GET' && $action === 'list') {
     }
     $sql .= " WHERE ir.inventory_id=?";
     $params[] = $inventory_id;
+    if ($user['role'] !== 'admin') {
+        $sql .= " AND ir.entered_by=?";
+        $params[] = $user['id'];
+    }
     $sql .= " ORDER BY ir.updated_at DESC, ir.id DESC LIMIT 200";
     $st = db()->prepare($sql);
     $st->execute($params);
