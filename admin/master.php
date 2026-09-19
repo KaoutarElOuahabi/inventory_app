@@ -5,6 +5,24 @@ $user = require_admin();
 
 $msg = $err = '';
 
+function normalize_csv_text($value) {
+    $value = trim((string)$value);
+    $value = str_replace(["\r", "\n"], ' ', $value);
+    $value = preg_replace('/\s+/', ' ', $value);
+    return $value;
+}
+
+function detect_csv_delimiter($filePath) {
+    $handle = fopen($filePath, 'r');
+    if (!$handle) return ',';
+    $sample = fgets($handle, 4096);
+    fclose($handle);
+    if ($sample === false) return ',';
+    $countComma = substr_count($sample, ',');
+    $countSemicolon = substr_count($sample, ';');
+    return $countSemicolon > $countComma ? ';' : ',';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   verify_csrf_request();
     $act = $_POST['act'] ?? '';
@@ -42,31 +60,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $err = 'Only CSV files are accepted.';
       } else {
         $file = $_FILES['csv']['tmp_name'];
-        $f    = fopen($file,'r');
+        $delimiter = detect_csv_delimiter($file);
+        $f = fopen($file, 'r');
         if (!$f) {
           $err = 'Could not read the uploaded file.';
         } else {
-        $hdr  = fgetcsv($f);
-        $cnt  = 0; $skip = 0;
-        while (($row = fgetcsv($f)) !== false) {
-          // MM60 exports may wrap the complete row in one quoted field.
-          if (count($row) === 1 && preg_match('/^"([^,]+),""(.*)"",([^"\r\n]*)"$/', $row[0], $parts)) {
-            $row = [$parts[1], str_replace('""', '"', $parts[2]), $parts[3]];
+          $header = fgetcsv($f, 0, $delimiter);
+          $headerMap = [];
+          if (is_array($header)) {
+            foreach ($header as $i => $name) {
+              $headerMap[$i] = strtolower(normalize_csv_text($name));
+            }
           }
-          if (count($row) < 2) continue;
-          [$pn,$desc,$unit] = array_pad($row,3,'');
-            $pn   = strtoupper(trim($pn));
-            $unit = strtoupper(trim($unit)) ?: 'PCS';
+
+          $pnIndex = null; $descIndex = null; $unitIndex = null;
+          foreach ($headerMap as $idx => $name) {
+            if (in_array($name, ['part number', 'partnumber', 'pn', 'material', 'item', 'code'], true)) $pnIndex = $idx;
+            if (in_array($name, ['description', 'descript', 'name'], true)) $descIndex = $idx;
+            if (in_array($name, ['unit', 'uom', 'measure', 'qty unit'], true)) $unitIndex = $idx;
+          }
+
+          $replaceExisting = !empty($_POST['replace_existing']);
+          if ($replaceExisting) {
+            db()->exec('TRUNCATE TABLE part_master');
+          }
+
+          $cnt = 0; $skip = 0;
+          while (($row = fgetcsv($f, 0, $delimiter)) !== false) {
+            if (empty(array_filter($row, fn($v) => $v !== null && trim((string)$v) !== ''))) continue;
+
+            if (count($row) === 1 && preg_match('/[;,]/', $row[0])) {
+              $row = str_getcsv($row[0], $delimiter);
+            }
+
+            if ($pnIndex !== null && isset($row[$pnIndex])) {
+              $pn = normalize_csv_text($row[$pnIndex]);
+              $desc = $descIndex !== null && isset($row[$descIndex]) ? normalize_csv_text($row[$descIndex]) : '';
+              $unit = $unitIndex !== null && isset($row[$unitIndex]) ? strtoupper(normalize_csv_text($row[$unitIndex])) : 'PCS';
+            } else {
+              [$pn, $desc, $unit] = array_pad($row, 3, '');
+              $pn = strtoupper(normalize_csv_text($pn));
+              $desc = normalize_csv_text($desc);
+              $unit = strtoupper(normalize_csv_text($unit)) ?: 'PCS';
+            }
+
             if (!$pn) continue;
+
             try {
-                db()->prepare("INSERT INTO part_master (part_number,description,unit) VALUES (?,?,?)
+              if (!$replaceExisting && $pnIndex === null) {
+                db()->prepare("INSERT INTO part_master (part_number,description,unit)
+                               VALUES (?,?,?)
                                ON DUPLICATE KEY UPDATE description=?,unit=?")
-                    ->execute([$pn,trim($desc),$unit,trim($desc),$unit]);
-                $cnt++;
-            } catch(\Exception $e) { $skip++; }
-        }
-        fclose($f);
-        $msg = "$cnt parts imported, $skip skipped.";
+                  ->execute([$pn, $desc, $unit, $desc, $unit]);
+              } else {
+                db()->prepare("INSERT INTO part_master (part_number,description,unit)
+                               VALUES (?,?,?)")
+                  ->execute([$pn, $desc, $unit]);
+              }
+              $cnt++;
+            } catch (\Exception $e) {
+              $skip++;
+            }
+          }
+          fclose($f);
+          $msg = "$cnt parts imported, $skip skipped.";
         }
       }
     }
@@ -125,8 +182,12 @@ $parts = $parts->fetchAll();
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
         <input type="hidden" name="act" value="import">
         <p style="font-size:12px;color:#6B7280;margin-bottom:8px">
-          Format: Part Number, Description, Unit (one per row, with header)
+          Format: Part Number, Description, Unit (header optional). Use replace to clear current master data first.
         </p>
+        <label class="perm-check" style="margin-bottom:10px;display:block">
+          <input type="checkbox" name="replace_existing" value="1" checked>
+          Replace existing master data before import
+        </label>
         <input type="file" name="csv" accept=".csv" class="form-input" required>
         <button type="submit" class="btn btn-primary mt">Import</button>
       </form>
