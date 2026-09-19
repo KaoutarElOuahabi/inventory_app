@@ -208,11 +208,11 @@ $parts = $parts->fetchAll();
   </div>
 
   <!-- Search & table -->
-  <form class="filter-bar" id="master-filter-form" action="javascript:void(0)">
+  <form method="GET" class="filter-bar" id="master-filter-form">
     <input type="text" name="q" placeholder="Search PN or description…"
            value="<?= htmlspecialchars($q) ?>" class="filter-input" aria-label="Search part numbers and descriptions">
-    <button type="button" class="btn btn-primary btn-sm" id="master-search-btn">Search</button>
-    <button type="button" class="btn btn-outline btn-sm" id="master-clear-btn">Clear</button>
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    <a href="?q=" class="btn btn-outline btn-sm">Clear</a>
     <span style="font-size:13px;color:#6B7280;margin-left:auto"><?= number_format($total) ?> parts</span>
   </form>
 
@@ -257,45 +257,14 @@ $parts = $parts->fetchAll();
 document.addEventListener('DOMContentLoaded', function () {
   const form = document.getElementById('master-filter-form');
   const input = form?.querySelector('input[name="q"]');
-  const clearBtn = document.getElementById('master-clear-btn');
-  const searchBtn = document.getElementById('master-search-btn');
-  const rows = Array.from(document.querySelectorAll('tbody tr'));
-
-  if (!form || !input || !rows.length) return;
-
-  const filterRows = () => {
-    const term = input.value.trim().toLowerCase();
-    let visible = 0;
-
-    rows.forEach((row) => {
-      const text = row.textContent.toLowerCase();
-      const match = !term || text.includes(term);
-      row.style.display = match ? '' : 'none';
-      if (match) visible++;
-    });
-
-    const countEl = form.querySelector('span');
-    if (countEl) {
-      countEl.textContent = `${visible} parts`;
-    }
-  };
-
-  input.addEventListener('input', filterRows);
-  searchBtn?.addEventListener('click', filterRows);
-  clearBtn?.addEventListener('click', function () {
-    input.value = '';
-    filterRows();
-    input.focus();
-  });
+  if (!form || !input) return;
 
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      filterRows();
+      form.submit();
     }
   });
-
-  filterRows();
 });
 </script>
 </body>
