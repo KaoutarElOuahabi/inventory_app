@@ -34,7 +34,7 @@ $active_inventory = $inventories[0];
 <link rel="stylesheet" href="/assets/css/app.css">
 <link rel="icon" type="image/png" href="/assets/img/suprajit-swirl.png">
 </head>
-<body>
+<body data-user-role="<?= htmlspecialchars($user['role']) ?>">
 <?php include __DIR__.'/../assets/inc/header.php'; ?>
 
 <main class="entry-main">

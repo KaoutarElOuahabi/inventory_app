@@ -13,6 +13,7 @@
   const dupModal    = document.getElementById('dup-modal');
   const dupDetail   = document.getElementById('dup-detail');
   const inventoryId = document.getElementById('inventory-id').value;
+  const isAdmin = document.body.dataset.userRole === 'admin';
 
   // State
   let currentArea = null;
@@ -190,6 +191,9 @@
     status.textContent = res.data.length ? `${res.data.length} recent entries shown` : 'No entries yet.';
     body.innerHTML = res.data.map(r => {
       const editable = r.status === 'waiting_control';
+      const deleteButton = isAdmin && editable
+        ? `<button type="button" class="btn btn-sm btn-danger js-delete-record" data-label="${escapeHtml(r.label_id)}">Delete</button>`
+        : '';
       return `<tr>
         <td class="record-label">${escapeHtml(r.label_id)}</td>
         <td>${escapeHtml(r.area_name)}</td>
@@ -198,7 +202,7 @@
         <td><span class="status-pill status-${escapeHtml(r.status)}">${escapeHtml(r.status.replace(/_/g, ' '))}</span></td>
         <td class="record-actions">${editable
           ? `<button type="button" class="btn btn-sm btn-outline js-edit-record" data-label="${escapeHtml(r.label_id)}">Edit</button>
-             <button type="button" class="btn btn-sm btn-danger js-delete-record" data-label="${escapeHtml(r.label_id)}">Delete</button>`
+             ${deleteButton}`
           : '<span class="record-locked">Controlled</span>'}</td>
       </tr>`;
     }).join('');

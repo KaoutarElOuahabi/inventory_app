@@ -150,3 +150,17 @@ function active_part(int $part_id, string $part_number, string $unit): ?array {
 function valid_quantity(string $quantity, bool $allow_decimal): bool {
     return (bool)preg_match($allow_decimal ? '/^\d+(?:\.\d{1,3})?$/' : '/^\d+$/', $quantity);
 }
+
+function valid_quantity_for_unit(string $quantity, string $unit, bool $allow_decimal = false): bool {
+    $unit = strtoupper(trim($unit));
+
+    if ($unit === 'PC' || $unit === 'PCS') {
+        return valid_quantity($quantity, false);
+    }
+
+    if (in_array($unit, ['KG', 'M', 'L'], true)) {
+        return valid_quantity($quantity, true);
+    }
+
+    return valid_quantity($quantity, $allow_decimal);
+}
