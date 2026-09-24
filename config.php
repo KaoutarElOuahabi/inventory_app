@@ -151,14 +151,26 @@ function valid_quantity(string $quantity, bool $allow_decimal): bool {
     return (bool)preg_match($allow_decimal ? '/^\d+(?:\.\d{1,3})?$/' : '/^\d+$/', $quantity);
 }
 
+const PIECE_UNITS = ['PCS', 'PC', 'PCE', 'ST', 'STK', 'STCK', 'STUECK', 'STÜCK', 'EA', 'EACH'];
+
+// Maps SAP/German piece aliases (ST, STK, EA…) to PCS; other units are kept as-is.
+function normalize_unit(string $unit): string {
+    $unit = strtoupper(trim($unit));
+    return in_array($unit, PIECE_UNITS, true) ? 'PCS' : $unit;
+}
+
+function unit_is_piece(string $unit): bool {
+    return in_array(strtoupper(trim($unit)), PIECE_UNITS, true);
+}
+
 function valid_quantity_for_unit(string $quantity, string $unit, bool $allow_decimal = false): bool {
     $unit = strtoupper(trim($unit));
 
-    if ($unit === 'PC' || $unit === 'PCS') {
+    if (unit_is_piece($unit)) {
         return valid_quantity($quantity, false);
     }
 
-    if (in_array($unit, ['KG', 'M', 'L'], true)) {
+    if (in_array($unit, ['KG', 'G', 'M', 'MM', 'CM', 'L', 'ML', 'M2', 'M3'], true)) {
         return valid_quantity($quantity, true);
     }
 

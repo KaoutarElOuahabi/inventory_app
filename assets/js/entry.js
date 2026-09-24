@@ -81,6 +81,7 @@
     document.getElementById('f-unit-display').textContent = '—';
     document.getElementById('f-unit').value  = '';
     document.getElementById('f-qty').value   = '';
+    delete document.getElementById('f-qty').dataset.decimal;
     document.getElementById('f-obs').value   = '';
     formError.classList.add('hidden');
 
@@ -105,6 +106,8 @@
       // Set step based on decimal permission
       const qtyInput = document.getElementById('f-qty');
       qtyInput.step = d.decimal === '1' ? '0.001' : '1';
+      qtyInput.dataset.decimal = d.decimal === '1' ? '1' : '0';
+      qtyInput.placeholder = d.decimal === '1' ? '0,000' : '0';
       setTimeout(() => qtyInput.focus(), 50);
     }
   });
@@ -128,6 +131,9 @@
     if (!data.part_number) { showErr('Please select a Part Number.'); return; }
     if (!data.quantity)    { showErr('Please enter a quantity.'); return; }
     if (!data.unit)        { showErr('Unit not set — please select a PN first.'); return; }
+    if (document.getElementById('f-qty').dataset.decimal === '0' && /[.,]/.test(data.quantity)) {
+      showErr(`${data.unit}: whole numbers only (no decimals).`); return;
+    }
 
     const btn = document.getElementById('btn-submit');
     btn.disabled = true;

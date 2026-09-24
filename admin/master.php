@@ -30,8 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'add') {
         $pn   = strtoupper(trim($_POST['part_number'] ?? ''));
         $desc = trim($_POST['description'] ?? '');
-        $unit = strtoupper(trim($_POST['unit'] ?? 'PCS'));
-        $dec  = isset($_POST['allow_decimal']) ? 1 : 0;
+        $unit = normalize_unit($_POST['unit'] ?? 'PCS');
+        $dec  = isset($_POST['allow_decimal']) && !unit_is_piece($unit) ? 1 : 0;
         if ($pn && $unit) {
             try {
                 db()->prepare("INSERT INTO part_master (part_number,description,unit,allow_decimal) VALUES (?,?,?,?)")
@@ -39,6 +39,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $msg = "Part number $pn added.";
             } catch (\PDOException $e) { $err = 'Part number already exists.'; }
         } else { $err = 'PN and Unit are required.'; }
+    }
+
+    if ($act === 'update_unit') {
+        $id   = (int)($_POST['pm_id'] ?? 0);
+        $unit = normalize_unit($_POST['unit'] ?? '');
+        $dec  = isset($_POST['allow_decimal']) && !unit_is_piece($unit) ? 1 : 0;
+        if ($id && $unit !== '') {
+            db()->prepare("UPDATE part_master SET unit=?, allow_decimal=? WHERE id=?")->execute([$unit,$dec,$id]);
+            $msg = 'Unit updated.';
+        } else { $err = 'Unit is required.'; }
     }
 
     if ($act === 'toggle') {
@@ -73,12 +83,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
           }
 
-          $pnIndex = null; $descIndex = null; $unitIndex = null;
+          $pnIndex = null; $descIndex = null; $unitIndex = null; $decIndex = null;
           foreach ($headerMap as $idx => $name) {
-            if (in_array($name, ['part number', 'partnumber', 'pn', 'material', 'item', 'code'], true)) $pnIndex = $idx;
-            if (in_array($name, ['description', 'descript', 'name'], true)) $descIndex = $idx;
-            if (in_array($name, ['unit', 'uom', 'measure', 'qty unit'], true)) $unitIndex = $idx;
+            $name = trim(preg_replace('/[\s_.\-\/]+/', ' ', str_replace("\u{FEFF}", '', $name)));
+            if (in_array($name, ['part number', 'partnumber', 'part no', 'pn', 'material', 'material number', 'materialnummer', 'artikel', 'artikelnummer', 'item', 'code'], true)) $pnIndex = $idx;
+            if (in_array($name, ['description', 'descript', 'name', 'material description', 'materialkurztext', 'kurztext', 'bezeichnung', 'text'], true)) $descIndex = $idx;
+            if (in_array($name, ['unit', 'units', 'uom', 'measure', 'qty unit', 'unit of measure', 'base unit', 'base unit of measure', 'bun', 'bme', 'me', 'meins', 'einheit', 'mengeneinheit', 'basismengeneinheit'], true)) $unitIndex = $idx;
+            if (in_array($name, ['decimals', 'decimal', 'allow decimal', 'allow decimals', 'dezimal'], true)) $decIndex = $idx;
           }
+          if ($pnIndex !== null && $unitIndex === null) {
+            $err = 'No Unit column found in the CSV header (expected e.g. "Unit", "UoM", "Base Unit of Measure", "ME", "Einheit"). Nothing was imported.';
+            fclose($f);
+          } elseif ($pnIndex === null) {
+            rewind($f); // no recognised header: the first line is data
+          }
+        }
+        if (!$err && $f) {
 
           $replaceExisting = !empty($_POST['replace_existing']);
           if ($replaceExisting) {
@@ -98,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
           }
 
-          $cnt = 0; $skip = 0;
+          $cnt = 0; $skip = 0; $noUnit = 0;
           while (($row = fgetcsv($f, 0, $delimiter)) !== false) {
             if (empty(array_filter($row, fn($v) => $v !== null && trim((string)$v) !== ''))) continue;
 
@@ -109,34 +129,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pnIndex !== null && isset($row[$pnIndex])) {
               $pn = normalize_csv_text($row[$pnIndex]);
               $desc = $descIndex !== null && isset($row[$descIndex]) ? normalize_csv_text($row[$descIndex]) : '';
-              $unit = $unitIndex !== null && isset($row[$unitIndex]) ? strtoupper(normalize_csv_text($row[$unitIndex])) : 'PCS';
+              $unit = normalize_unit(normalize_csv_text($row[$unitIndex] ?? ''));
+              $decRaw = $decIndex !== null ? strtolower(normalize_csv_text($row[$decIndex] ?? '')) : '';
             } else {
-              [$pn, $desc, $unit] = array_pad($row, 3, '');
+              [$pn, $desc, $unit, $decRaw] = array_pad($row, 4, '');
               $pn = strtoupper(normalize_csv_text($pn));
               $desc = normalize_csv_text($desc);
-              $unit = strtoupper(normalize_csv_text($unit)) ?: 'PCS';
+              $unit = normalize_unit(normalize_csv_text($unit));
+              $decRaw = strtolower(normalize_csv_text($decRaw));
             }
 
             if (!$pn) continue;
+            if ($unit === '') { $skip++; $noUnit++; continue; }
+
+            // Explicit decimals column wins; otherwise every non-piece unit accepts decimals.
+            $dec = $decRaw !== ''
+              ? (int)in_array($decRaw, ['1', 'y', 'yes', 'j', 'ja', 'true', 'x'], true)
+              : (int)!unit_is_piece($unit);
+            if (unit_is_piece($unit)) $dec = 0;
 
             try {
-              if (!$replaceExisting && $pnIndex === null) {
-                db()->prepare("INSERT INTO part_master (part_number,description,unit)
-                               VALUES (?,?,?)
-                               ON DUPLICATE KEY UPDATE description=?,unit=?")
-                  ->execute([$pn, $desc, $unit, $desc, $unit]);
-              } else {
-                db()->prepare("INSERT INTO part_master (part_number,description,unit)
-                               VALUES (?,?,?)")
-                  ->execute([$pn, $desc, $unit]);
-              }
+              db()->prepare("INSERT INTO part_master (part_number,description,unit,allow_decimal)
+                             VALUES (?,?,?,?)
+                             ON DUPLICATE KEY UPDATE description=VALUES(description),unit=VALUES(unit),allow_decimal=VALUES(allow_decimal)")
+                ->execute([$pn, $desc, $unit, $dec]);
               $cnt++;
             } catch (\Exception $e) {
               $skip++;
             }
           }
           fclose($f);
-          $msg = "$cnt parts imported, $skip skipped.";
+          $msg = "$cnt parts imported, $skip skipped" . ($noUnit ? " ($noUnit without a unit)" : '') . '.';
         }
       }
     }
@@ -195,7 +218,7 @@ $parts = $parts->fetchAll();
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
         <input type="hidden" name="act" value="import">
         <p style="font-size:12px;color:#6B7280;margin-bottom:8px">
-          Format: Part Number, Description, Unit (header optional). Use replace to clear current master data first.
+          Format: Part Number, Description, Unit (optional 4th column: Decimals yes/no). The Unit column is required; ST/STK/EA are stored as PCS. PCS never allows decimals, other units (KG, M, L…) do unless the Decimals column says no.
         </p>
         <label class="perm-check" style="margin-bottom:10px;display:block">
           <input type="checkbox" name="replace_existing" value="1" checked>
@@ -226,8 +249,16 @@ $parts = $parts->fetchAll();
     <tr class="<?= !$p['active']?'row-inactive':'' ?>">
       <td><b style="font-family:monospace"><?= htmlspecialchars($p['part_number']) ?></b></td>
       <td><?= htmlspecialchars($p['description'] ?? '') ?></td>
-      <td><span class="unit-display" style="font-size:13px;padding:3px 10px"><?= htmlspecialchars($p['unit']) ?></span></td>
-      <td><?= $p['allow_decimal'] ? 'Yes' : 'No' ?></td>
+      <td colspan="2">
+        <form method="POST" style="display:flex;gap:6px;align-items:center">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <input type="hidden" name="act" value="update_unit">
+          <input type="hidden" name="pm_id" value="<?= $p['id'] ?>">
+          <input type="text" name="unit" value="<?= htmlspecialchars($p['unit']) ?>" class="form-input" style="width:70px;padding:3px 6px" aria-label="Unit" required>
+          <label class="perm-check" title="PCS never allows decimals"><input type="checkbox" name="allow_decimal" <?= $p['allow_decimal'] ? 'checked' : '' ?>> Dec.</label>
+          <button class="btn btn-outline btn-xs">Save</button>
+        </form>
+      </td>
       <td><?= $p['active'] ? '<span class="badge badge--green">Active</span>' : '<span class="badge">Inactive</span>' ?></td>
       <td>
         <form method="POST" style="display:inline">

@@ -102,7 +102,7 @@ if ($method === 'POST' && $action === 'submit') {
 
     $part = active_part($pn_id ?? 0, $pn, $unit);
     if (!$part) json_err('Invalid or inactive part number selection.', 422);
-    if (!valid_quantity_for_unit($qty, $unit, (bool)$part['allow_decimal'])) json_err('Quantity does not match the part number rules.', 422);
+    if (!valid_quantity_for_unit($qty, $unit, (bool)$part['allow_decimal'])) json_err($part['allow_decimal'] && !unit_is_piece($unit) ? 'Invalid quantity (max. 3 decimals).' : "$unit: whole numbers only (no decimals).", 422);
 
     // Duplicate check
     $st = db()->prepare("SELECT id FROM inventory_records WHERE inventory_id=? AND label_id=?");
@@ -153,7 +153,7 @@ if ($method === 'POST' && $action === 'update') {
 
     $part = active_part($pn_id ?? 0, $pn, $unit);
     if (!$part) json_err('Invalid or inactive part number selection.', 422);
-    if (!valid_quantity_for_unit($qty, $unit, (bool)$part['allow_decimal'])) json_err('Quantity does not match the part number rules.', 422);
+    if (!valid_quantity_for_unit($qty, $unit, (bool)$part['allow_decimal'])) json_err($part['allow_decimal'] && !unit_is_piece($unit) ? 'Invalid quantity (max. 3 decimals).' : "$unit: whole numbers only (no decimals).", 422);
 
     $changes = [];
     if ($rec['part_number'] !== $pn) $changes[] = ['part_number', $rec['part_number'], $pn];
