@@ -102,7 +102,7 @@ if (!$active_inventory) { header('Location: /index.php?err=no_active_inventory')
       <div class="form-section">
         <label class="form-label">Part Number</label>
         <div class="pn-search-wrap">
-          <input type="text" id="e-pn-search" class="form-input" placeholder="Search PN…">
+          <input type="text" id="e-pn-search" class="form-input" inputmode="numeric" pattern="[0-9]*" placeholder="Search PN…">
           <input type="hidden" id="e-pn-id">
           <input type="hidden" id="e-pn-number">
           <div id="e-pn-dropdown" class="pn-dropdown hidden"></div>

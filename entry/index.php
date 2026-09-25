@@ -79,8 +79,8 @@ $active_inventory = $inventories[0];
       <div class="form-section">
         <label class="form-label required">Part Number (PN)</label>
         <div class="pn-search-wrap">
-          <input type="text" id="f-pn-search" class="form-input"
-                 placeholder="Type PN or description…"
+          <input type="text" id="f-pn-search" class="form-input" inputmode="numeric" pattern="[0-9]*"
+                 placeholder="Type PN…"
                  autocomplete="off">
           <input type="hidden" id="f-pn-id"     name="part_master_id">
           <input type="hidden" id="f-pn-number" name="part_number">
