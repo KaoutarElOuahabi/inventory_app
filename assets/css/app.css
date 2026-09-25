@@ -817,28 +817,18 @@ tr.row-warn td { background: #FFFBEB; }
   .live-progress { flex-direction: column; align-items: stretch; gap: 6px; }
 }
 
-/* ── TEAM PER AREA ────────────────────────────────────────────── */
-.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-bottom: 16px; }
-.team-card { background: var(--c-surface); border: 1px solid var(--c-border); border-top: 4px solid var(--c-border);
-             border-radius: var(--r-lg); padding: 14px; }
-.team-card--red   { border-top-color: var(--c-danger); }
-.team-card--blue  { border-top-color: var(--c-primary); }
-.team-card--green { border-top-color: var(--c-success); }
-.team-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.team-card-title { font-weight: 700; font-size: 16px; }
-.team-stats { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--c-sub); margin-bottom: 6px; }
-.team-stats b { color: var(--c-text); }
-.team-sub { font-size: 11px; font-weight: 700; color: var(--c-sub); text-transform: uppercase;
-            letter-spacing: .05em; margin: 10px 0 4px; }
-.team-empty { font-size: 12px; color: var(--c-warning); }
-.team-person { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--c-border); font-size: 13px; }
-.team-person:last-child { border-bottom: 0; }
-.team-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-num { font-family: var(--font-mono); font-size: 12px; color: var(--c-sub); }
-.team-move select { padding: 3px 6px; font-size: 12px; width: auto; }
-.team-assign { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.team-assign select { width: auto; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-.dot--active { background: var(--c-success); }
-.dot--idle { background: var(--c-orange); }
-.dot--not_started { background: var(--c-border); }
+/* ── AREA HEATMAP ─────────────────────────────────────────────── */
+.heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.heat-box { position: relative; height: 170px; border-radius: var(--r-lg); overflow: hidden;
+            background: var(--c-surface); border: 2px solid var(--heat); box-shadow: var(--shadow); }
+.heat-fill { position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill);
+             background: var(--heat); opacity: .85; transition: height .6s ease; }
+.heat-content { position: relative; height: 100%; display: flex; flex-direction: column;
+                align-items: center; justify-content: center; gap: 2px; text-align: center; padding: 8px;
+                color: var(--c-text); text-shadow: 0 0 4px #fff, 0 0 2px #fff; }
+.heat-name { font-size: 16px; font-weight: 800; }
+.heat-pct { font-size: 30px; font-weight: 800; line-height: 1.1; }
+.heat-users { font-size: 15px; }
+.heat-detail { font-size: 11px; color: var(--c-sub); }
+.heat-legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 12px; }
+.heat-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }

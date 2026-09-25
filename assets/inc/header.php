@@ -15,7 +15,7 @@ $curr_user    = $curr_user ?? current_user();
     <?php if ($curr_user): ?>
       <?php if ($curr_user['role'] === 'admin'): ?>
         <a href="/admin/live.php" <?= $in_admin && $current_page === 'live.php' ? 'style="color:#fff;font-weight:700"':'' ?>>Live</a>
-        <a href="/admin/team.php" <?= $in_admin && $current_page === 'team.php' ? 'style="color:#fff;font-weight:700"':'' ?>>Team</a>
+        <a href="/admin/team.php" <?= $in_admin && $current_page === 'team.php' ? 'style="color:#fff;font-weight:700"':'' ?>>Areas</a>
         <a href="/admin/dashboard.php" <?= basename($_SERVER['PHP_SELF']) === 'dashboard.php' ? 'style="color:#fff;font-weight:700"':'' ?>>Dashboard</a>
       <?php endif; ?>
       <?php if ($curr_user['role'] === 'admin' || true): // entry link shown based on perms ?>

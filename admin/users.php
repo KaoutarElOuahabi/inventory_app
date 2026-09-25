@@ -117,7 +117,7 @@ $totals = db()->query("
 <?php include __DIR__.'/../assets/inc/header.php'; ?>
 <main class="admin-main">
   <div class="page-title">User Management
-    <a href="/admin/team.php" class="btn btn-outline btn-sm">Team per area →</a>
+    <a href="/admin/team.php" class="btn btn-outline btn-sm">Areas heatmap →</a>
   </div>
 
   <div class="kpi-grid">
