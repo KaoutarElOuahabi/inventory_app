@@ -58,6 +58,11 @@ if ($user['role'] === 'admin') {
     <?php endif; ?>
 
     <?php if ($user['role'] === 'admin'): ?>
+    <a href="/admin/live.php" class="home-card home-card--admin">
+      <div class="home-card-icon">⏱️</div>
+      <div class="home-card-title">LIVE</div>
+      <div class="home-card-sub">Follow the count as it runs</div>
+    </a>
     <a href="/admin/dashboard.php" class="home-card home-card--admin">
       <div class="home-card-icon">📊</div>
       <div class="home-card-title">DASHBOARD</div>
