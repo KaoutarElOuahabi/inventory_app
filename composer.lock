@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "80e952a1a7e8a31b923ffc2ffef25d45",
+    "content-hash": "1f265f109503b3aebfc4b5117fe8434c",
     "packages": [
         {
             "name": "composer/pcre",
