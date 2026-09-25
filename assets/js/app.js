@@ -2,20 +2,36 @@
 // SUPRAJIT INVENTORY APP — Core JS utilities
 // ============================================================
 
+// Never throws: a lost connection or a non-JSON error page comes back as { ok:false, msg }
+// so buttons are re-enabled and the user sees what happened.
+async function apiCall(url, options) {
+  let r;
+  try {
+    r = await fetch(url, { credentials: 'same-origin', ...options });
+  } catch (e) {
+    return { ok: false, msg: 'No connection — check the Wi-Fi and try again.', data: null };
+  }
+  if (r.redirected && r.url.includes('/login.php')) {
+    return { ok: false, msg: 'Your session has expired — please log in again.', data: null };
+  }
+  try {
+    return await r.json();
+  } catch (e) {
+    return { ok: false, msg: `Server error (${r.status}) — please try again.`, data: null };
+  }
+}
+
 const API = {
-  async get(url) {
-    const r = await fetch(url, { credentials: 'same-origin' });
-    return r.json();
+  get(url) {
+    return apiCall(url);
   },
-  async post(url, data) {
+  post(url, data) {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-    const r = await fetch(url, {
+    return apiCall(url, {
       method: 'POST',
-      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
       body: JSON.stringify(data)
     });
-    return r.json();
   }
 };
 

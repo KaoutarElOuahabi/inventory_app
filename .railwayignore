@@ -1,0 +1,9 @@
+# Never upload source data, docs or SQL to the web server: FrankenPHP
+# serves every file in the app folder and does not read .htaccess.
+*.xlsx
+*.csv
+*.sql
+*.md
+.htaccess
+.git/
+.vscode/

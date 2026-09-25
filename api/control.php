@@ -57,13 +57,15 @@ if ($method === 'POST' && $action === 'validate') {
     if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_control'))
         json_err('No permission.', 403);
 
-    // Validate without changes
-    db()->prepare("
+    // Validate without changes; controlled=0 so two controllers can't both validate it
+    $upd = db()->prepare("
         UPDATE inventory_records
         SET controlled=1, controlled_by=?, controlled_at=NOW(),
             status='controlled', updated_at=NOW()
-        WHERE inventory_id=? AND label_id=?
-    ")->execute([$user['id'], $inventory_id, $label_id]);
+        WHERE inventory_id=? AND label_id=? AND controlled=0
+    ");
+    $upd->execute([$user['id'], $inventory_id, $label_id]);
+    if ($upd->rowCount() !== 1) json_err('Already controlled by someone else.', 409);
 
     audit($user['id'], 'CONTROL_VALIDATE', $rec['id'], $label_id);
     json_ok(null, "Label $label_id successfully controlled.");
@@ -101,38 +103,42 @@ if ($method === 'POST' && $action === 'edit_validate') {
     if (!$part) json_err('Invalid or inactive part number selection.', 422);
     if (!valid_quantity_for_unit($qty, $unit)) json_err(quantity_error($unit), 422);
 
-    // Detect and log changes
+    // Detect changes
     $changes = [];
-    if ($rec['part_number'] !== $pn) {
-        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'part_number',$rec['part_number'],$pn);
-        $changes[] = 'PN';
-    }
-    if ((float)$rec['quantity'] !== (float)$qty) {
-        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'quantity',$rec['quantity'],$qty);
-        $changes[] = 'Quantity';
-    }
-    if (($rec['observation'] ?? '') !== $obs) {
-        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'observation',$rec['observation'],$obs);
-        $changes[] = 'Observation';
-    }
-    if (($rec['unit'] ?? '') !== $unit) {
-        audit($user['id'],'CONTROL_EDIT',$rec['id'],$label_id,'unit',$rec['unit'],$unit);
-        $changes[] = 'Unit';
-    }
+    if ($rec['part_number'] !== $pn)                 $changes['PN']          = ['part_number', $rec['part_number'], $pn];
+    if ((float)$rec['quantity'] !== (float)$qty)     $changes['Quantity']    = ['quantity', $rec['quantity'], $qty];
+    if (($rec['observation'] ?? '') !== $obs)        $changes['Observation'] = ['observation', $rec['observation'], $obs];
+    if (($rec['unit'] ?? '') !== $unit)              $changes['Unit']        = ['unit', $rec['unit'], $unit];
 
-    $corrected = count($changes) > 0 ? 1 : 0;
+    $corrected = $changes ? 1 : 0;
     $status    = $corrected ? 'controlled_corrected' : 'controlled';
 
-    db()->prepare("
-        UPDATE inventory_records
-        SET part_master_id=?, part_number=?, quantity=?, unit=?, observation=?,
-            controlled=1, controlled_by=?, controlled_at=NOW(),
-            corrected_during_control=?, status=?, updated_at=NOW()
-        WHERE inventory_id=? AND label_id=?
-    ")->execute([$pn_id,$pn,(float)$qty,$unit,$obs ?: null,
-                 $user['id'],$corrected,$status,$inventory_id,$label_id]);
-
-    audit($user['id'], 'CONTROL_VALIDATE', $rec['id'], $label_id);
+    db()->beginTransaction();
+    try {
+        // controlled=0 so two controllers can't both validate (and overwrite) the same label
+        $upd = db()->prepare("
+            UPDATE inventory_records
+            SET part_master_id=?, part_number=?, quantity=?, unit=?, observation=?,
+                controlled=1, controlled_by=?, controlled_at=NOW(),
+                corrected_during_control=?, status=?, updated_at=NOW()
+            WHERE inventory_id=? AND label_id=? AND controlled=0
+        ");
+        $upd->execute([$pn_id,$pn,(float)$qty,$unit,$obs ?: null,
+                       $user['id'],$corrected,$status,$inventory_id,$label_id]);
+        if ($upd->rowCount() !== 1) {
+            db()->rollBack();
+            json_err('Already controlled by someone else.', 409);
+        }
+        foreach ($changes as [$field, $old, $new]) {
+            audit($user['id'], 'CONTROL_EDIT', $rec['id'], $label_id, $field, (string)$old, (string)$new);
+        }
+        audit($user['id'], 'CONTROL_VALIDATE', $rec['id'], $label_id);
+        db()->commit();
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        throw $e;
+    }
+    $changes = array_keys($changes);
     $msg = $corrected
         ? "Label $label_id controlled with corrections (".implode(', ',$changes).")."
         : "Label $label_id successfully controlled.";

@@ -1,4 +1,6 @@
 <?php
+// Command-line only: never run from the browser.
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 /**
  * Run once to import all label IDs from List.xlsx into the inventory_labels table.
  * Run from CLI: php import_labels.php

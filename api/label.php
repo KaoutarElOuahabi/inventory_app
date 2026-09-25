@@ -115,7 +115,13 @@ if ($method === 'POST' && $action === 'submit') {
         (inventory_id,label_id,area_id,part_master_id,part_number,quantity,unit,observation,entered_by,status)
         VALUES (?,?,?,?,?,?,?,?,?,'waiting_control')
     ");
-    $ins->execute([$inventory_id,$label_id,$area_id,$pn_id,$pn,(float)$qty,$unit,$obs ?: null,$user['id']]);
+    try {
+        $ins->execute([$inventory_id,$label_id,$area_id,$pn_id,$pn,(float)$qty,$unit,$obs ?: null,$user['id']]);
+    } catch (PDOException $e) {
+        // Someone else entered the same label a moment ago (unique key on inventory + label).
+        if (($e->errorInfo[1] ?? 0) === 1062) json_err("Label $label_id already entered.", 409);
+        throw $e;
+    }
     $rec_id = db()->lastInsertId();
 
     audit($user['id'], 'DATA_ENTRY', $rec_id, $label_id);
@@ -163,6 +169,13 @@ if ($method === 'POST' && $action === 'update') {
 
     db()->beginTransaction();
     try {
+        // Lock the row and re-check: a controller may have validated it since we read it.
+        $lock = db()->prepare("SELECT controlled FROM inventory_records WHERE id=? FOR UPDATE");
+        $lock->execute([$rec['id']]);
+        if ((int)$lock->fetchColumn() !== 0) {
+            db()->rollBack();
+            json_err('This record was just controlled and cannot be edited here.', 409);
+        }
         db()->prepare("UPDATE inventory_records
                        SET part_master_id=?, part_number=?, quantity=?, unit=?, observation=?, updated_at=NOW()
                        WHERE id=?")
@@ -206,7 +219,12 @@ if ($method === 'POST' && $action === 'delete') {
         // Keep the audit trail while removing the record referenced by its FK.
         db()->prepare("UPDATE audit_log SET inventory_record_id=NULL WHERE inventory_record_id=?")
           ->execute([$rec['id']]);
-        db()->prepare("DELETE FROM inventory_records WHERE id=?")->execute([$rec['id']]);
+        $del = db()->prepare("DELETE FROM inventory_records WHERE id=? AND controlled=0");
+        $del->execute([$rec['id']]);
+        if ($del->rowCount() !== 1) {
+            db()->rollBack();
+            json_err('This record was just controlled and cannot be deleted here.', 409);
+        }
         audit($user['id'], 'DATA_ENTRY_DELETE', null, $label_id,
               null, $rec['part_number'].' / '.$rec['quantity'].' '.$rec['unit'], null);
         db()->commit();

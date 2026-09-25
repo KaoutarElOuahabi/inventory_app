@@ -24,3 +24,7 @@ db/*.xlsx
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Source data with personal data / passwords: keep out of git and the server
+users_list.xlsx
+mmd60_inventory_comma.csv
