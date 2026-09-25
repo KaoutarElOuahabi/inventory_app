@@ -63,6 +63,11 @@ if ($user['role'] === 'admin') {
       <div class="home-card-title">LIVE</div>
       <div class="home-card-sub">Follow the count as it runs</div>
     </a>
+    <a href="/admin/team.php" class="home-card home-card--admin">
+      <div class="home-card-icon">⚖️</div>
+      <div class="home-card-title">TEAM</div>
+      <div class="home-card-sub">Who works where & balance areas</div>
+    </a>
     <a href="/admin/dashboard.php" class="home-card home-card--admin">
       <div class="home-card-icon">📊</div>
       <div class="home-card-title">DASHBOARD</div>

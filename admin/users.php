@@ -89,6 +89,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $users_list = db()->query("SELECT * FROM users ORDER BY role,name")->fetchAll();
 $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name")->fetchAll();
+
+$totals = db()->query("
+    SELECT COUNT(*) AS total,
+           COALESCE(SUM(u.active=1), 0) AS active,
+           COALESCE(SUM(u.active=0), 0) AS inactive,
+           COALESCE(SUM(u.role='admin'), 0) AS admins,
+           COALESCE(SUM(u.active=1 AND p.entry_areas > 0), 0) AS with_entry,
+           COALESCE(SUM(u.active=1 AND p.ctrl_areas > 0), 0) AS with_control,
+           COALESCE(SUM(u.active=1 AND u.role='user' AND COALESCE(p.entry_areas,0)=0 AND COALESCE(p.ctrl_areas,0)=0), 0) AS unassigned,
+           COALESCE(SUM(u.last_login >= CURDATE()), 0) AS today
+    FROM users u
+    LEFT JOIN (SELECT user_id, SUM(can_data_entry=1) AS entry_areas, SUM(can_control=1) AS ctrl_areas
+               FROM user_area_permissions GROUP BY user_id) p ON p.user_id=u.id
+")->fetch();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -102,7 +116,19 @@ $areas_list = db()->query("SELECT * FROM areas WHERE active=1 ORDER BY area_name
 <body>
 <?php include __DIR__.'/../assets/inc/header.php'; ?>
 <main class="admin-main">
-  <div class="page-title">User Management</div>
+  <div class="page-title">User Management
+    <a href="/admin/team.php" class="btn btn-outline btn-sm">Team per area →</a>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-value"><?= (int)$totals['total'] ?></div><div class="kpi-label">Total users</div></div>
+    <div class="kpi-card kpi-card--green"><div class="kpi-value"><?= (int)$totals['active'] ?></div><div class="kpi-label">Active</div></div>
+    <div class="kpi-card kpi-card--blue"><div class="kpi-value"><?= (int)$totals['with_entry'] ?></div><div class="kpi-label">With entry rights</div></div>
+    <div class="kpi-card kpi-card--blue"><div class="kpi-value"><?= (int)$totals['with_control'] ?></div><div class="kpi-label">With control rights</div></div>
+    <div class="kpi-card kpi-card--orange"><div class="kpi-value"><?= (int)$totals['unassigned'] ?></div><div class="kpi-label">Active, no area</div></div>
+    <div class="kpi-card"><div class="kpi-value"><?= (int)$totals['today'] ?></div><div class="kpi-label">Logged in today</div></div>
+    <div class="kpi-card kpi-card--red"><div class="kpi-value"><?= (int)$totals['inactive'] ?></div><div class="kpi-label">Inactive</div></div>
+  </div>
 
   <?php if ($msg): ?><div class="alert alert-success"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
   <?php if ($err): ?><div class="alert alert-error"><?= htmlspecialchars($err) ?></div><?php endif; ?>
