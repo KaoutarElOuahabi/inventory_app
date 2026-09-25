@@ -163,16 +163,11 @@ function unit_is_piece(string $unit): bool {
     return in_array(strtoupper(trim($unit)), PIECE_UNITS, true);
 }
 
-function valid_quantity_for_unit(string $quantity, string $unit, bool $allow_decimal = false): bool {
-    $unit = strtoupper(trim($unit));
+// Piece units take whole numbers; every other unit (M, KG, L…) takes up to 3 decimals.
+function valid_quantity_for_unit(string $quantity, string $unit): bool {
+    return valid_quantity($quantity, !unit_is_piece($unit));
+}
 
-    if (unit_is_piece($unit)) {
-        return valid_quantity($quantity, false);
-    }
-
-    if (in_array($unit, ['KG', 'G', 'M', 'MM', 'CM', 'L', 'ML', 'M2', 'M3'], true)) {
-        return valid_quantity($quantity, true);
-    }
-
-    return valid_quantity($quantity, $allow_decimal);
+function quantity_error(string $unit): string {
+    return unit_is_piece($unit) ? "$unit: whole numbers only (no decimals)." : 'Invalid quantity (max. 3 decimals).';
 }

@@ -87,7 +87,7 @@ if ($method === 'POST' && $action === 'submit') {
 
     if (!$inventory_id || !$label_id || !$area_id || !$pn || $qty === '' || !$unit)
         json_err('Missing required fields.');
-    if (!valid_quantity_for_unit($qty, $unit)) json_err('Invalid quantity for this unit.');
+    if (!valid_quantity_for_unit($qty, $unit)) json_err(quantity_error($unit));
 
     // Permission check
     if ($user['role'] !== 'admin' && !user_can($user['id'], $area_id, 'can_data_entry'))
@@ -102,7 +102,7 @@ if ($method === 'POST' && $action === 'submit') {
 
     $part = active_part($pn_id ?? 0, $pn, $unit);
     if (!$part) json_err('Invalid or inactive part number selection.', 422);
-    if (!valid_quantity_for_unit($qty, $unit, (bool)$part['allow_decimal'])) json_err($part['allow_decimal'] && !unit_is_piece($unit) ? 'Invalid quantity (max. 3 decimals).' : "$unit: whole numbers only (no decimals).", 422);
+    if (!valid_quantity_for_unit($qty, $unit)) json_err(quantity_error($unit), 422);
 
     // Duplicate check
     $st = db()->prepare("SELECT id FROM inventory_records WHERE inventory_id=? AND label_id=?");
@@ -137,7 +137,7 @@ if ($method === 'POST' && $action === 'update') {
 
     if (!$inventory_id || !$label_id || !$pn || $qty === '' || !$unit)
         json_err('Missing required fields.');
-    if (!valid_quantity_for_unit($qty, $unit)) json_err('Invalid quantity for this unit.');
+    if (!valid_quantity_for_unit($qty, $unit)) json_err(quantity_error($unit));
 
     $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
     $st->execute([$inventory_id, $label_id]);
@@ -153,7 +153,7 @@ if ($method === 'POST' && $action === 'update') {
 
     $part = active_part($pn_id ?? 0, $pn, $unit);
     if (!$part) json_err('Invalid or inactive part number selection.', 422);
-    if (!valid_quantity_for_unit($qty, $unit, (bool)$part['allow_decimal'])) json_err($part['allow_decimal'] && !unit_is_piece($unit) ? 'Invalid quantity (max. 3 decimals).' : "$unit: whole numbers only (no decimals).", 422);
+    if (!valid_quantity_for_unit($qty, $unit)) json_err(quantity_error($unit), 422);
 
     $changes = [];
     if ($rec['part_number'] !== $pn) $changes[] = ['part_number', $rec['part_number'], $pn];

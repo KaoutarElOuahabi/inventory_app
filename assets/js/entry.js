@@ -103,11 +103,12 @@
     unitDisplayEl:document.getElementById('f-unit-display'),
     unitHiddenEl: document.getElementById('f-unit'),
     onSelect: (d) => {
-      // Set step based on decimal permission
+      // Piece units take whole numbers; M, KG, L… take decimals
       const qtyInput = document.getElementById('f-qty');
-      qtyInput.step = d.decimal === '1' ? '0.001' : '1';
-      qtyInput.dataset.decimal = d.decimal === '1' ? '1' : '0';
-      qtyInput.placeholder = d.decimal === '1' ? '0,000' : '0';
+      const decimal = !unitIsPiece(d.unit);
+      qtyInput.step = decimal ? '0.001' : '1';
+      qtyInput.dataset.decimal = decimal ? '1' : '0';
+      qtyInput.placeholder = decimal ? '0,000' : '0';
       setTimeout(() => qtyInput.focus(), 50);
     }
   });
@@ -131,7 +132,7 @@
     if (!data.part_number) { showErr('Please select a Part Number.'); return; }
     if (!data.quantity)    { showErr('Please enter a quantity.'); return; }
     if (!data.unit)        { showErr('Unit not set — please select a PN first.'); return; }
-    if (document.getElementById('f-qty').dataset.decimal === '0' && /[.,]/.test(data.quantity)) {
+    if (unitIsPiece(data.unit) && /[.,]/.test(data.quantity)) {
       showErr(`${data.unit}: whole numbers only (no decimals).`); return;
     }
 

@@ -169,7 +169,7 @@ if (!$active_inventory) { header('Location: /index.php?err=no_active_inventory')
 <input type="hidden" id="ctrl-user-areas"
        value="<?= htmlspecialchars(json_encode(array_column($areas,'area_code'))) ?>">
 
-<script src="/assets/js/app.js"></script>
-<script src="/assets/js/control.js"></script>
+<script src="/assets/js/app.js?v=<?= filemtime(__DIR__."/../assets/js/app.js") ?>"></script>
+<script src="/assets/js/control.js?v=<?= filemtime(__DIR__."/../assets/js/control.js") ?>"></script>
 </body>
 </html>

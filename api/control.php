@@ -99,7 +99,7 @@ if ($method === 'POST' && $action === 'edit_validate') {
 
     $part = active_part($pn_id ?? 0, $pn, $unit);
     if (!$part) json_err('Invalid or inactive part number selection.', 422);
-    if (!valid_quantity_for_unit($qty, $unit, (bool)$part['allow_decimal'])) json_err($part['allow_decimal'] && !unit_is_piece($unit) ? 'Invalid quantity (max. 3 decimals).' : "$unit: whole numbers only (no decimals).", 422);
+    if (!valid_quantity_for_unit($qty, $unit)) json_err(quantity_error($unit), 422);
 
     // Detect and log changes
     $changes = [];

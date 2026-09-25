@@ -19,6 +19,12 @@ const API = {
   }
 };
 
+// Same list as PIECE_UNITS in config.php: these take whole numbers, every other unit takes decimals.
+const PIECE_UNITS = ['PCS', 'PC', 'PCE', 'ST', 'STK', 'STCK', 'STUECK', 'STÜCK', 'EA', 'EACH'];
+function unitIsPiece(unit) {
+  return PIECE_UNITS.includes(String(unit || '').trim().toUpperCase());
+}
+
 // ── PN Autocomplete (shared) ──────────────────────────────────────────────────
 function initPNSearch({ searchEl, dropdownEl, selectedEl, numEl, descEl, clearEl,
                         idHiddenEl, numHiddenEl, unitDisplayEl, unitHiddenEl,

@@ -178,7 +178,7 @@ $active_inventory = $inventories[0];
 
 </main>
 
-<script src="/assets/js/app.js"></script>
-<script src="/assets/js/entry.js"></script>
+<script src="/assets/js/app.js?v=<?= filemtime(__DIR__."/../assets/js/app.js") ?>"></script>
+<script src="/assets/js/entry.js?v=<?= filemtime(__DIR__."/../assets/js/entry.js") ?>"></script>
 </body>
 </html>
