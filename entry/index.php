@@ -105,7 +105,7 @@ $active_inventory = $inventories[0];
         <label class="form-label required">Quantity</label>
          <input type="text" id="f-qty" name="quantity"
                class="form-input form-input--qty"
-           placeholder="0,00"
+           placeholder="0,0"
                inputmode="decimal">
       </div>
 

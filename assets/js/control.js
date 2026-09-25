@@ -84,7 +84,7 @@
 
   function formatQty(v) {
     const n = parseFloat(v);
-    return n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return n.toLocaleString('fr-FR', { maximumFractionDigits: 1, useGrouping: false });
   }
 
   // ── Validate ──────────────────────────────────────────────────────────────

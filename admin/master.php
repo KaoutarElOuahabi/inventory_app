@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pn   = strtoupper(trim($_POST['part_number'] ?? ''));
         $desc = trim($_POST['description'] ?? '');
         $unit = normalize_unit($_POST['unit'] ?? 'PCS');
-        $dec  = isset($_POST['allow_decimal']) && !unit_is_piece($unit) ? 1 : 0;
+        $dec  = isset($_POST['allow_decimal']) && !unit_is_whole($unit) ? 1 : 0;
         if ($pn && $unit) {
             try {
                 db()->prepare("INSERT INTO part_master (part_number,description,unit,allow_decimal) VALUES (?,?,?,?)")
@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'update_unit') {
         $id   = (int)($_POST['pm_id'] ?? 0);
         $unit = normalize_unit($_POST['unit'] ?? '');
-        $dec  = isset($_POST['allow_decimal']) && !unit_is_piece($unit) ? 1 : 0;
+        $dec  = isset($_POST['allow_decimal']) && !unit_is_whole($unit) ? 1 : 0;
         if ($id && $unit !== '') {
             db()->prepare("UPDATE part_master SET unit=?, allow_decimal=? WHERE id=?")->execute([$unit,$dec,$id]);
             $msg = 'Unit updated.';
@@ -145,8 +145,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Explicit decimals column wins; otherwise every non-piece unit accepts decimals.
             $dec = $decRaw !== ''
               ? (int)in_array($decRaw, ['1', 'y', 'yes', 'j', 'ja', 'true', 'x'], true)
-              : (int)!unit_is_piece($unit);
-            if (unit_is_piece($unit)) $dec = 0;
+              : (int)!unit_is_whole($unit);
+            if (unit_is_whole($unit)) $dec = 0;
 
             try {
               db()->prepare("INSERT INTO part_master (part_number,description,unit,allow_decimal)

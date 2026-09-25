@@ -19,10 +19,10 @@ const API = {
   }
 };
 
-// Same list as PIECE_UNITS in config.php: these take whole numbers, every other unit takes decimals.
-const PIECE_UNITS = ['PCS', 'PC', 'PCE', 'ST', 'STK', 'STCK', 'STUECK', 'STÜCK', 'EA', 'EACH'];
-function unitIsPiece(unit) {
-  return PIECE_UNITS.includes(String(unit || '').trim().toUpperCase());
+// Same list as WHOLE_UNITS in config.php: pieces and rolls take whole numbers, every other unit takes 1 decimal.
+const WHOLE_UNITS = ['PCS', 'PC', 'PCE', 'ST', 'STK', 'STCK', 'STUECK', 'STÜCK', 'EA', 'EACH', 'ROL'];
+function unitIsWhole(unit) {
+  return WHOLE_UNITS.includes(String(unit || '').trim().toUpperCase());
 }
 
 // ── PN Autocomplete (shared) ──────────────────────────────────────────────────

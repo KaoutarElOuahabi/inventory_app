@@ -148,7 +148,7 @@ function active_part(int $part_id, string $part_number, string $unit): ?array {
 }
 
 function valid_quantity(string $quantity, bool $allow_decimal): bool {
-    return (bool)preg_match($allow_decimal ? '/^\d+(?:\.\d{1,3})?$/' : '/^\d+$/', $quantity);
+    return (bool)preg_match($allow_decimal ? '/^\d+(?:\.\d)?$/' : '/^\d+$/', $quantity);
 }
 
 const PIECE_UNITS = ['PCS', 'PC', 'PCE', 'ST', 'STK', 'STCK', 'STUECK', 'STÜCK', 'EA', 'EACH'];
@@ -163,11 +163,17 @@ function unit_is_piece(string $unit): bool {
     return in_array(strtoupper(trim($unit)), PIECE_UNITS, true);
 }
 
-// Piece units take whole numbers; every other unit (M, KG, L…) takes up to 3 decimals.
+// Units counted in whole numbers: pieces and rolls. Every other unit (M, KG, L…) takes 1 decimal.
+const WHOLE_UNITS = [...PIECE_UNITS, 'ROL'];
+
+function unit_is_whole(string $unit): bool {
+    return in_array(strtoupper(trim($unit)), WHOLE_UNITS, true);
+}
+
 function valid_quantity_for_unit(string $quantity, string $unit): bool {
-    return valid_quantity($quantity, !unit_is_piece($unit));
+    return valid_quantity($quantity, !unit_is_whole($unit));
 }
 
 function quantity_error(string $unit): string {
-    return unit_is_piece($unit) ? "$unit: whole numbers only (no decimals)." : 'Invalid quantity (max. 3 decimals).';
+    return unit_is_whole($unit) ? "$unit: whole numbers only (no decimals)." : "$unit: max. 1 decimal (e.g. 1,3).";
 }

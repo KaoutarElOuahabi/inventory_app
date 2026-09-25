@@ -23,7 +23,7 @@
   function formatQuantity(value) {
     const number = Number(String(value).replace(',', '.'));
     return Number.isFinite(number)
-      ? number.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      ? number.toLocaleString('fr-FR', { maximumFractionDigits: 1, useGrouping: false })
       : String(value ?? '');
   }
 
@@ -103,12 +103,12 @@
     unitDisplayEl:document.getElementById('f-unit-display'),
     unitHiddenEl: document.getElementById('f-unit'),
     onSelect: (d) => {
-      // Piece units take whole numbers; M, KG, L… take decimals
+      // PC and ROL take whole numbers; M, KG, L… take 1 decimal
       const qtyInput = document.getElementById('f-qty');
-      const decimal = !unitIsPiece(d.unit);
-      qtyInput.step = decimal ? '0.001' : '1';
+      const decimal = !unitIsWhole(d.unit);
+      qtyInput.step = decimal ? '0.1' : '1';
       qtyInput.dataset.decimal = decimal ? '1' : '0';
-      qtyInput.placeholder = decimal ? '0,000' : '0';
+      qtyInput.placeholder = decimal ? '0,0' : '0';
       setTimeout(() => qtyInput.focus(), 50);
     }
   });
@@ -132,8 +132,11 @@
     if (!data.part_number) { showErr('Please select a Part Number.'); return; }
     if (!data.quantity)    { showErr('Please enter a quantity.'); return; }
     if (!data.unit)        { showErr('Unit not set — please select a PN first.'); return; }
-    if (unitIsPiece(data.unit) && /[.,]/.test(data.quantity)) {
+    if (unitIsWhole(data.unit) && /[.,]/.test(data.quantity)) {
       showErr(`${data.unit}: whole numbers only (no decimals).`); return;
+    }
+    if (/[.,]\d{2,}$/.test(data.quantity.trim())) {
+      showErr(`${data.unit}: max. 1 decimal (e.g. 1,3).`); return;
     }
 
     const btn = document.getElementById('btn-submit');

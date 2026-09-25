@@ -116,7 +116,7 @@ if (!$active_inventory) { header('Location: /index.php?err=no_active_inventory')
       <div class="form-section">
         <label class="form-label">Quantity</label>
          <input type="text" id="e-qty" class="form-input form-input--qty"
-           inputmode="decimal" placeholder="0,00">
+           inputmode="decimal" placeholder="0,0">
       </div>
       <div class="form-section">
         <label class="form-label">Unit</label>
