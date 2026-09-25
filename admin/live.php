@@ -5,6 +5,9 @@ $user = require_admin();
 $inventories = db()->query("SELECT * FROM inventories ORDER BY status='active' DESC, id DESC")->fetchAll();
 $inventory_id = (int)($_GET['inventory_id'] ?? 0);
 if (!$inventory_id && $inventories) $inventory_id = (int)$inventories[0]['id'];
+// ?demo=1 shows made-up numbers generated in the browser, to preview the page. Nothing is read or written.
+$demo = isset($_GET['demo']);
+$area_names = db()->query("SELECT area_name FROM areas WHERE active=1 ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -23,7 +26,15 @@ if (!$inventory_id && $inventories) $inventory_id = (int)$inventories[0]['id'];
     <span class="page-period"><?= INVENTORY_PERIOD ?></span>
   </div>
 
+  <?php if ($demo): ?>
+  <div class="live-demo">
+    <b>Demo — sample data only.</b> These numbers are made up to preview the page; they change a little on every refresh.
+    <a href="/admin/live.php">Back to real data</a>
+  </div>
+  <?php endif; ?>
+
   <div class="live-head">
+    <?php if ($inventories && !$demo): ?>
     <form method="GET">
       <select name="inventory_id" class="filter-select" onchange="this.form.submit()">
         <?php foreach ($inventories as $inv): ?>
@@ -33,7 +44,9 @@ if (!$inventory_id && $inventories) $inventory_id = (int)$inventories[0]['id'];
         <?php endforeach; ?>
       </select>
     </form>
+    <?php endif; ?>
     <span class="section-subtitle" id="liveUpdated">Loading…</span>
+    <?php if (!$demo): ?><a class="btn btn-outline btn-sm" href="/admin/live.php?demo=1">Preview with sample data</a><?php endif; ?>
     <button class="btn btn-secondary btn-sm" id="liveRefreshBtn">↻ Refresh</button>
   </div>
 
@@ -61,7 +74,54 @@ if (!$inventory_id && $inventories) $inventory_id = (int)$inventories[0]['id'];
 <script>
 const LIVE_URL = '/api/live.php?inventory_id=<?= $inventory_id ?>';
 const LIVE_REFRESH_MS = 30000;
+const DEMO = <?= $demo ? 'true' : 'false' ?>;
+const DEMO_AREAS = <?= json_encode($area_names ?: ['Area 1', 'Area 2', 'Area 3']) ?>;
 let liveLoading = false;
+let demoTick = 0;
+
+// Sample payload shaped like /api/live.php; grows a little on each refresh.
+function demoData() {
+  const rnd = (i, n) => Math.abs(Math.sin(i * 12.9898 + n * 78.233)) % 1;
+  const t = demoTick++;
+  const now = new Date();
+  const areas = DEMO_AREAS.map((name, i) => {
+    const total = 120 + Math.round(rnd(i, 1) * 180);
+    const entered = Math.min(total, Math.round(total * (0.15 + rnd(i, 2) * 0.8)) + t * 2);
+    const controlled = Math.min(entered, Math.round(entered * (0.4 + rnd(i, 3) * 0.5)));
+    return { area: name, total, entered, waiting_control: entered - controlled, controlled,
+      corrected: Math.round(controlled * rnd(i, 4) * 0.08), counters: entered ? 1 + Math.round(rnd(i, 5) * 3) : 0,
+      last_entry_minutes: entered === total ? 40 + i * 7 : Math.round(rnd(i, 6) * 12),
+      percent: Math.floor(entered * 100 / total) };
+  }).sort((a, b) => a.percent - b.percent || a.area.localeCompare(b.area));
+  const sum = k => areas.reduce((s, a) => s + a[k], 0);
+  const total = sum('total'), entered = sum('entered'), controlled = sum('controlled'), corrected = sum('corrected');
+  const counters = Array.from({ length: 12 }, (_, i) => {
+    const labels = i === 11 ? 0 : Math.round(40 + rnd(i, 7) * 160) + (i < 8 ? t : 0);
+    const ctrl = Math.round(labels * (0.4 + rnd(i, 8) * 0.4)), corr = Math.round(ctrl * rnd(i, 9) * 0.12);
+    const idle = i === 11 ? null : i % 5 === 3 ? 18 + i * 3 : Math.round(rnd(i, 10) * 9);
+    const state = idle === null ? 'not_started' : idle >= 15 ? 'idle' : 'active';
+    return { name: `Counter ${String(i + 1).padStart(2, '0')}`, labels, last_hour: labels ? Math.round(rnd(i, 11) * 30) : 0,
+      controlled: ctrl, corrected: corr, ok_percent: ctrl ? Math.round((ctrl - corr) * 100 / ctrl) : null,
+      now_at: state === 'active' ? DEMO_AREAS[i % DEMO_AREAS.length] : null, idle_minutes: idle, state };
+  }).sort((a, b) => b.labels - a.labels || (b.ok_percent ?? -1) - (a.ok_percent ?? -1));
+  const pace = counters.reduce((s, c) => s + c.last_hour, 0), remaining = total - entered;
+  const eta = remaining > 0 && pace > 0 ? Math.ceil(remaining / pace * 60) : null;
+  const hhmm = d => d.toTimeString().slice(0, 5);
+  const queue = Array.from({ length: Math.min(15, entered - controlled) }, (_, i) => ({
+    label_id: `L${String(10230 + i * 17).padStart(6, '0')}`, area: DEMO_AREAS[i % DEMO_AREAS.length],
+    entered_by: counters[i % 11].name, waiting_minutes: Math.max(1, 55 - i * 3) }));
+  return {
+    generated_at: hhmm(now), inventory: { id: 0, name: 'Demo' }, settings: { idle_minutes: 15, pace_minutes: 60 },
+    overall: { total, entered, remaining, controlled, waiting_control: entered - controlled,
+      percent: Math.floor(entered * 100 / total), control_percent: Math.floor(controlled * 100 / entered),
+      corrected_percent: controlled ? Math.round(corrected * 100 / controlled) : null, pace_per_hour: pace,
+      eta_minutes: eta, eta_at: eta ? hhmm(new Date(now.getTime() + eta * 60000)) : null,
+      counters_active: counters.filter(c => c.state === 'active').length, oldest_waiting: queue.length ? queue[0].waiting_minutes : null },
+    counters, areas, control_queue: queue,
+    controllers: [{ name: 'Controller A', controlled: Math.round(controlled * 0.45) }, { name: 'Controller B', controlled: Math.round(controlled * 0.35) },
+      { name: 'Controller C', controlled: controlled - Math.round(controlled * 0.45) - Math.round(controlled * 0.35) }],
+  };
+}
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -81,10 +141,15 @@ async function loadLive() {
   liveLoading = true;
   const updated = document.getElementById('liveUpdated');
   try {
-    const r = await fetch(LIVE_URL, { credentials: 'same-origin' });
-    const res = await r.json();
-    if (!res.ok) throw new Error(res.msg || 'Request failed');
-    const d = res.data;
+    let d;
+    if (DEMO) {
+      d = demoData();
+    } else {
+      const r = await fetch(LIVE_URL, { credentials: 'same-origin' });
+      const res = await r.json();
+      if (!res.ok) throw new Error(res.msg || 'Request failed');
+      d = res.data;
+    }
     renderOverall(d);
     renderCounters(d);
     renderAreas(d);

@@ -800,6 +800,9 @@ main { max-width: 900px; margin: 0 auto; padding: 20px 16px 80px; }
 /* ── LIVE FOLLOW-UP ───────────────────────────────────────────── */
 .live-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .live-head #liveUpdated { flex: 1; }
+.live-demo { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; border-radius: var(--r);
+             padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+.live-demo a { margin-left: 8px; font-weight: 700; color: #92400E; }
 .live-card { background: var(--c-surface); border: 1px solid var(--c-border);
              border-radius: var(--r-lg); padding: 16px; margin-bottom: 16px; }
 .live-card .section-title { margin-bottom: 10px; }
