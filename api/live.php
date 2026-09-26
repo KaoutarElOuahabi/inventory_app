@@ -145,7 +145,7 @@ try {
       'remaining'        => $remaining,
       'controlled'       => $controlled,
       'waiting_control'  => $entered - $controlled,
-      'percent'          => $total ? (int)floor($entered * 100 / $total) : 0,
+      'percent'          => min(100, (int)floor($entered * 100 / EXPECTED_LABELS)),
       'control_percent'  => $entered ? (int)floor($controlled * 100 / $entered) : 0,
       'corrected_percent'=> $controlled ? (int)round($corrected * 100 / $controlled) : null,
       'pace_per_hour'    => round($pace, 1),

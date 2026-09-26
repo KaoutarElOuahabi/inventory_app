@@ -17,7 +17,7 @@ $entered      = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_i
 $controlled   = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_id=? AND controlled=1", [$inventory_id]);
 $waiting      = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_id=? AND controlled=0", [$inventory_id]);
 $corrected    = $count("SELECT COUNT(*) FROM inventory_records WHERE inventory_id=? AND corrected_during_control=1", [$inventory_id]);
-$pct_entry    = $total_labels ? round($entered / $total_labels * 100) : 0;
+$pct_entry    = min(100, round($entered / EXPECTED_LABELS * 100));
 $pct_ctrl     = $entered      ? round($controlled / $entered * 100)   : 0;
 
 // ── Per-area breakdown ────────────────────────────────────────────────────────

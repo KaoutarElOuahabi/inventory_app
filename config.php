@@ -20,6 +20,10 @@ define('SESSION_NAME', 'SINV_SESSION');
 
 define('INVENTORY_PERIOD', 'September 2026');
 
+// Labels really expected to be counted; the overall Entry % is measured against this
+// instead of the generated ranges, which are larger than needed.
+define('EXPECTED_LABELS', 6000);
+
 date_default_timezone_set(TIMEZONE);
 
 // ── DB Connection ─────────────────────────────────────────────────────────────
