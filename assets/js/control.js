@@ -16,6 +16,7 @@
   const inventoryId  = document.getElementById('inventory-id').value;
 
   let currentRecord  = null;
+  let recorrecting   = false; // editing a label that is already controlled
 
   // ── Scan ──────────────────────────────────────────────────────────────────
   scanInput.addEventListener('keydown', e => {
@@ -108,10 +109,18 @@
   });
 
   // ── Edit toggle ───────────────────────────────────────────────────────────
-  document.getElementById('btn-edit').addEventListener('click', () => {
+  document.getElementById('btn-edit').addEventListener('click', () => openEditForm(false));
+  document.getElementById('btn-recorrect').addEventListener('click', () => openEditForm(true));
+
+  function openEditForm(recorrect) {
     if (!currentRecord) return;
+    recorrecting = recorrect;
+    document.getElementById('ctrl-edit-title').textContent =
+      recorrect ? '✏️ Correct Controlled Label' : '✏️ Edit Record Before Validating';
+    document.getElementById('btn-save-validate').textContent = recorrect ? 'SAVE CORRECTION' : 'SAVE & VALIDATE';
     editForm.classList.remove('hidden');
     ctrlActions.classList.add('hidden');
+    alreadyDone.classList.add('hidden');
 
     // Pre-fill edit form with current values
     document.getElementById('e-pn-search').value = '';
@@ -125,7 +134,7 @@
     document.getElementById('e-qty').value         = formatQty(currentRecord.quantity);
     document.getElementById('e-obs').value         = currentRecord.observation || '';
     document.getElementById('e-qty').focus();
-  });
+  }
 
   // ── Edit PN autocomplete ─────────────────────────────────────────────────
   initPNSearch({
@@ -156,9 +165,10 @@
     const btn = document.getElementById('btn-save-validate');
     btn.disabled = true; btn.textContent = 'Saving…';
 
-    const res = await API.post('/api/control.php?action=edit_validate', {
+    const res = await API.post(`/api/control.php?action=${recorrecting ? 'recorrect' : 'edit_validate'}`, {
       inventory_id:    inventoryId,
       label_id:       currentRecord.label_id,
+      updated_at:     currentRecord.updated_at,
       part_master_id: document.getElementById('e-pn-id').value,
       part_number:    pn,
       quantity:       qty,
@@ -166,7 +176,7 @@
       observation:    document.getElementById('e-obs').value,
     });
 
-    btn.disabled = false; btn.textContent = 'SAVE & VALIDATE';
+    btn.disabled = false; btn.textContent = recorrecting ? 'SAVE CORRECTION' : 'SAVE & VALIDATE';
 
     if (!res.ok) {
       editError.textContent = res.msg;

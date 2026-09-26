@@ -94,11 +94,12 @@ if (!$active_inventory) { header('Location: /index.php?err=no_active_inventory')
     <div id="ctrl-already-done" class="alert alert-warning hidden">
       This label has already been controlled.
       <span id="ctrl-already-info"></span>
+      <button id="btn-recorrect" class="btn btn-secondary btn-full mt">✏️ CORRECT THIS CONTROL</button>
     </div>
 
     <!-- EDIT FORM (hidden by default) -->
     <div id="ctrl-edit-form" class="ctrl-edit-form hidden">
-      <div class="edit-form-title">✏️ Edit Record Before Validating</div>
+      <div class="edit-form-title" id="ctrl-edit-title">✏️ Edit Record Before Validating</div>
       <div class="form-section">
         <label class="form-label">Part Number</label>
         <div class="pn-search-wrap">

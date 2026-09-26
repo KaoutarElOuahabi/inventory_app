@@ -145,4 +145,73 @@ if ($method === 'POST' && $action === 'edit_validate') {
     json_ok(['corrected' => $corrected], $msg);
 }
 
+// ── POST /api/control.php?action=recorrect ───────────────────────────────────
+// Fix a label that was already controlled with wrong values. It stays controlled;
+// every changed field is kept in the audit log with its old and new value.
+if ($method === 'POST' && $action === 'recorrect') {
+    verify_csrf_request();
+    $d        = body();
+    $inventory_id = (int)($d['inventory_id'] ?? 0);
+    $label_id = strtoupper(trim($d['label_id'] ?? ''));
+    $seen_at  = (string)($d['updated_at'] ?? '');
+    $pn_id    = ($d['part_master_id'] ?? null) ? (int)$d['part_master_id'] : null;
+    $pn       = trim($d['part_number'] ?? '');
+    $qty      = str_replace(',', '.', (string)($d['quantity'] ?? ''));
+    $unit     = trim($d['unit'] ?? '');
+    $obs      = trim($d['observation'] ?? '');
+
+    if (!$inventory_id || !$label_id || !$seen_at || !$pn || $qty === '' || !$unit)
+        json_err('Missing fields.');
+    if (!valid_quantity($qty, true)) json_err('Invalid quantity.');
+
+    $st = db()->prepare("SELECT * FROM inventory_records WHERE inventory_id=? AND label_id=?");
+    $st->execute([$inventory_id, $label_id]);
+    $rec = $st->fetch();
+    if (!$rec) json_err('Record not found.', 404);
+    if (!$rec['controlled']) json_err('This label is not controlled yet. Use Edit / Validate.', 409);
+    $active = db()->prepare("SELECT id FROM inventories WHERE id=? AND status='active'");
+    $active->execute([$inventory_id]);
+    if (!$active->fetch()) json_err('This inventory is not active.', 409);
+
+    if ($user['role'] !== 'admin' && !user_can($user['id'], $rec['area_id'], 'can_control'))
+        json_err('No permission.', 403);
+
+    $part = active_part($pn_id ?? 0, $pn, $unit);
+    if (!$part) json_err('Invalid or inactive part number selection.', 422);
+    if (!valid_quantity_for_unit($qty, $unit)) json_err(quantity_error($unit), 422);
+
+    $changes = [];
+    if ($rec['part_number'] !== $pn)                 $changes['PN']          = ['part_number', $rec['part_number'], $pn];
+    if ((float)$rec['quantity'] !== (float)$qty)     $changes['Quantity']    = ['quantity', $rec['quantity'], $qty];
+    if (($rec['observation'] ?? '') !== $obs)        $changes['Observation'] = ['observation', $rec['observation'], $obs];
+    if (($rec['unit'] ?? '') !== $unit)              $changes['Unit']        = ['unit', $rec['unit'], $unit];
+    if (!$changes) json_err('Nothing changed.');
+
+    db()->beginTransaction();
+    try {
+        // updated_at must still be what the user saw, so two corrections can't overwrite each other
+        $upd = db()->prepare("
+            UPDATE inventory_records
+            SET part_master_id=?, part_number=?, quantity=?, unit=?, observation=?,
+                controlled_by=?, controlled_at=NOW(),
+                corrected_during_control=1, status='controlled_corrected', updated_at=NOW()
+            WHERE id=? AND controlled=1 AND updated_at=?
+        ");
+        $upd->execute([$pn_id,$pn,(float)$qty,$unit,$obs ?: null,
+                       $user['id'],$rec['id'],$seen_at]);
+        if ($upd->rowCount() !== 1) {
+            db()->rollBack();
+            json_err('This label was changed by someone else. Scan it again.', 409);
+        }
+        foreach ($changes as [$field, $old, $new]) {
+            audit($user['id'], 'CONTROL_RECORRECT', $rec['id'], $label_id, $field, (string)$old, (string)$new);
+        }
+        db()->commit();
+    } catch (Throwable $e) {
+        if (db()->inTransaction()) db()->rollBack();
+        throw $e;
+    }
+    json_ok(null, "Label $label_id corrected (".implode(', ', array_keys($changes)).").");
+}
+
 json_err('Invalid request.');
