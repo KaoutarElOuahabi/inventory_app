@@ -37,11 +37,12 @@ try {
     JOIN inventory_labels il ON il.inventory_id=ir.inventory_id AND il.label_id=ir.label_id
     WHERE ir.inventory_id=:i", ['i' => $inventory_id, 'i2' => $inventory_id])[0];
 
-  $total      = (int)$o['total'];
+  // Progress is followed against the labels really expected, not the generated ranges.
+  $total      = (int)$o['total'] ? EXPECTED_LABELS : 0;
   $entered    = (int)$o['entered'];
   $controlled = (int)$o['controlled'];
   $corrected  = (int)$o['corrected'];
-  $remaining  = $total - $entered;
+  $remaining  = max(0, $total - $entered);
   $pace       = (int)$o['last_window'] * 60 / PACE_MINUTES;
   $eta        = ($remaining > 0 && $pace > 0) ? (int)ceil($remaining / $pace * 60) : null;
 
@@ -145,7 +146,7 @@ try {
       'remaining'        => $remaining,
       'controlled'       => $controlled,
       'waiting_control'  => $entered - $controlled,
-      'percent'          => min(100, (int)floor($entered * 100 / EXPECTED_LABELS)),
+      'percent'          => $total ? min(100, (int)floor($entered * 100 / $total)) : 0,
       'control_percent'  => $entered ? (int)floor($controlled * 100 / $entered) : 0,
       'corrected_percent'=> $controlled ? (int)round($corrected * 100 / $controlled) : null,
       'pace_per_hour'    => round($pace, 1),
